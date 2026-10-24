@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+
+/* Tailwind utilities (bg-accent, text-ink, …) resolve to the runtime --rd-* tokens. */
+@theme inline {
+  --font-fa: 'Vazirmatn', system-ui, sans-serif;
+  --font-en: 'Manrope', system-ui, sans-serif;
+  --color-floor: var(--rd-floor);
+  --color-wall: var(--rd-wall);
+  --color-column: var(--rd-column);
+  --color-accent: var(--rd-accent);
+  --color-accent-2: var(--rd-accent-2);
+  --color-glass: var(--rd-glass);
+  --color-plaque: var(--rd-plaque);
+  --color-ink: var(--rd-text);
+  --color-ink-muted: var(--rd-text-muted);
+  --color-page: var(--rd-page);
+}
+
+:root {
+  /* Defaults = Kilimanjaro; overwritten at runtime by applyThemeToDocument() */
+  --rd-floor: #3d3d3d;
+  --rd-wall: #ebecee;
+  --rd-column: #ebecee;
+  --rd-accent: #c4e326;
+  --rd-accent-2: #f3eedc;
+  --rd-ivory: #f3eedc;
+  --rd-glass: #ebecee;
+  --rd-plaque: #3d3d3d;
+  --rd-text: #3d3d3d;
+  --rd-text-muted: #8a8c8f;
+  --rd-page: #ebecee;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--rd-page);
+  color: var(--rd-text);
+  font-family: var(--font-fa);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[lang='en'] body {
+  font-family: var(--font-en);
+}
+
+:focus-visible {
+  outline: 2px solid var(--rd-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Host page */
+.hero-line {
+  stroke-dasharray: 1600;
+  stroke-dashoffset: 1600;
+  animation: draw-line 2.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.cta-breathe {
+  animation: breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 24px -6px var(--rd-accent);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 40px -2px var(--rd-accent);
+  }
+}
