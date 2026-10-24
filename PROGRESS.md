@@ -46,19 +46,35 @@
 3. ساختار پوشه‌ها.
 4. `package.json` و نصب وابستگی‌ها. esbuild (`@esbuild/win32-x64`) سالم است و Vite 6.4.5 اجرا می‌شود.
 
+## یادداشت‌های فنی مرحله ۰
+- **Playwright:** دانلود Chromium از ایران مسدود است (۴۰۳). اسکرین‌شات‌ها با **Edge سیستم** گرفته می‌شوند (`channel: 'msedge'` در `scripts/screenshot.ts`). دستور: `npm run shot -- <url> <name> [--mobile]`.
+- **Zod 4:** نسخه ۳ آسیب‌پذیری high داشت (مصرف حافظه در اعتبارسنجی ورودی). به `zod@4.6.7` ارتقا یافت. وابستگی‌های production صفر آسیب‌پذیری دارند؛ موارد باقی‌مانده فقط در ابزار dev هستند.
+- **Vitest 3** (سازگار با Vite 6)؛ تنظیمات در `vitest.config.ts`.
+- **دو tsconfig:** `tsconfig.json` (ریشه، NodeNext، برای `api/`، `server-lib/`، `scripts/`؛ Vercel از همین استفاده می‌کند) و `tsconfig.app.json` (فرانت، bundler). در کد سمت سرور، importهای نسبی باید پسوند `.js` داشته باشند.
+- **CSS:** متغیرهای زمان اجرا `--rd-*` هستند (از `themes.ts`)؛ Tailwind با `@theme inline` آن‌ها را به کلاس‌هایی مثل `bg-accent` و `text-ink` وصل می‌کند.
+- **Vercel link** خط `.env*` را به انتهای `.gitignore` اضافه کرد که `.env.example` را هم نادیده می‌گرفت؛ برگردانده شد.
+- **صفحه میزبان فعلی موقت است:** خطوط نوری کمی از پشت متن رد می‌شوند؛ طراحی نهایی در مرحله ۹.
+- **GitHub:** https://github.com/elenaabbasabadi85-hash/rina-design (private)
+- **Vercel:** پروژه `elenaabbasabadi85-3611s-projects/rina-design`، متصل به GitHub. `SUPABASE_URL` در هر سه محیط تنظیم شد.
+
+### ⚠️ سؤال باز برای مرحله ۶ (Supabase)
+پروژه elena ai از **Prisma** استفاده می‌کند (`_prisma_migrations`) و از قبل جدول `public.leads` دارد. اگر جدول‌های `rina_*` در schema `public` باشند و روی سایت شما `prisma migrate dev` اجرا شود، Prisma آن‌ها را drift می‌بیند و پیشنهاد **reset کل دیتابیس** را می‌دهد. دو راه:
+1. schema جدا `rina` (Prisma آن را نمی‌بیند). لازمه‌اش اضافه کردن `rina` به Exposed schemas در تنظیمات API سوپابیس است که روی schema `public` سایت اثری ندارد. **(پیشنهاد من)**
+2. پیشوند `rina_` در `public` و پرهیز از `prisma migrate dev` تا بعد از ارائه.
+
 ## ⏭️ باقی‌مانده مرحله ۰
-- [ ] پوشه‌های `src/analysis/` و `tests/` + نصب `vitest` و اسکریپت `npm test`
-- [ ] `tsconfig.json`، `vite.config.ts`، `index.html`
-- [ ] `src/theme/themes.ts`، اسکلت i18n، صفحه میزبان ساده
-- [ ] `api/health.ts`
-- [ ] `.env.example`، `.gitignore`، `vercel.json`
-- [ ] `ASSETS.md` (فهرست جدید ۲.۲)
-- [ ] build و typecheck بدون خطا + Playwright chromium
-- [ ] `git init` و commit اول
-- [ ] **کار کاربر:** `gh auth login` → ساخت ریپوی private و push
-- [ ] `vercel link` + اتصال GitHub + انتشار production
+- [x] پوشه‌های `src/analysis/` و `tests/` + نصب `vitest` و اسکریپت `npm test`
+- [x] `tsconfig.json`، `vite.config.ts`، `index.html`
+- [x] `src/theme/themes.ts`، اسکلت i18n، صفحه میزبان ساده
+- [x] `api/health.ts`
+- [x] `.env.example`، `.gitignore`، `vercel.json`
+- [x] `ASSETS.md` (فهرست جدید ۲.۲)
+- [x] build و typecheck بدون خطا + Playwright chromium
+- [x] `git init` و commit اول
+- [x] **کار کاربر:** `gh auth login` → ساخت ریپوی private و push
+- [x] `vercel link` + اتصال GitHub + انتشار production
 - [ ] **کار کاربر:** `SUPABASE_URL` و `SUPABASE_SERVICE_ROLE_KEY` در `.env` و Vercel
-- [ ] Supabase: `list_tables` برای اطمینان از نبود `rina_*`
+- [x] Supabase: `list_tables` برای اطمینان از نبود `rina_*`
 - [ ] نقطه بررسی: لینک آنلاین + `/api/health` + اسکرین‌شات
 
 ## مراحل بعد
