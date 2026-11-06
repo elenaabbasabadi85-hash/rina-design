@@ -74,5 +74,619 @@
     "contemporary_mono": "Contemporary Monochrome",
     "natural_earth": "Natural Earth",
     "deep_jewel": "Deep Jewel"
+  },
+  "sections": {
+    "A": "Project details",
+    "B": "Life & space programme",
+    "BF": "Facade goals & conditions",
+    "C": "Discovering your taste",
+    "D": "Priorities"
+  },
+  "flow": {
+    "stepOf": "Step {{step}} of {{total}}",
+    "back": "Back",
+    "continue": "Continue",
+    "skip": "Skip",
+    "pointsLeft": "Points left: {{count}}",
+    "sampleImage": "Sample image"
+  },
+  "units": {
+    "m2": "m²",
+    "floor": "floors",
+    "m": "m",
+    "person": "people",
+    "weeks": "weeks"
+  },
+  "questions": {
+    "A1": {
+      "title": "What can we do for you?",
+      "options": {
+        "interior_design": "Interior design",
+        "interior_renovation": "Interior renovation",
+        "facade_design": "Facade design",
+        "facade_renovation": "Facade renovation",
+        "full_building": "Full building design"
+      }
+    },
+    "A2": {
+      "title": "Property type",
+      "options": {
+        "empty_land": "Empty plot",
+        "apartment": "Apartment",
+        "villa": "Villa",
+        "whole_building": "Whole building",
+        "commercial": "Commercial",
+        "office": "Office or clinic"
+      }
+    },
+    "A3": {
+      "title": "Which spaces?",
+      "hint": "You can pick several.",
+      "options": {
+        "whole_unit": "Whole unit",
+        "living": "Living & reception",
+        "kitchen": "Kitchen",
+        "bedroom": "Bedroom",
+        "bathroom": "Bathroom",
+        "entrance": "Entrance & hallway"
+      }
+    },
+    "A4": {
+      "title": "Usable area",
+      "hint": "Between 10 and 5000 m²"
+    },
+    "A4L": {
+      "title": "Plot area",
+      "hint": "Between 10 and 5000 m²"
+    },
+    "A4F": {
+      "title": "Number of floors",
+      "hint": "Between 1 and 40"
+    },
+    "A4W": {
+      "title": "Frontage width (optional)",
+      "hint": "In metres"
+    },
+    "A5": {
+      "title": "Location",
+      "options": {
+        "tehran": "Tehran",
+        "province": "Other city"
+      },
+      "district": "District",
+      "province": "Province",
+      "city": "City"
+    },
+    "A6": {
+      "title": "Building condition",
+      "options": {
+        "new_raw": "New, unfinished",
+        "built": "Finished",
+        "old": "Old"
+      }
+    },
+    "A6AGE": {
+      "title": "Building age",
+      "options": {
+        "lt10": "Under 10 years",
+        "10to25": "10–25 years",
+        "gt25": "Over 25 years"
+      }
+    },
+    "A7": {
+      "title": "Will you live there during the works?",
+      "options": {
+        "yes": "Yes",
+        "no": "No",
+        "unknown": "Not sure yet"
+      }
+    },
+    "A8": {
+      "title": "When would you like to start?",
+      "options": {
+        "urgent": "Urgently (within 1 month)",
+        "1to3": "In 1–3 months",
+        "3to6": "In 3–6 months",
+        "exploring": "Just exploring"
+      }
+    },
+    "A9": {
+      "title": "Who makes the final decision?",
+      "options": {
+        "self": "Me",
+        "family": "Me with my spouse or family",
+        "partner": "A partner or CEO"
+      }
+    },
+    "B1": {
+      "title": "Who lives in this space?",
+      "counters": {
+        "adults": "Adults",
+        "teens": "Teenagers",
+        "children": "Children under 12",
+        "seniors": "Seniors"
+      },
+      "toggles": {
+        "pet": "Pets",
+        "accessibility": "Special accessibility needs"
+      }
+    },
+    "B2": {
+      "title": "Your daily routine at home",
+      "hint": "Up to 3",
+      "options": {
+        "cooking": "Serious daily cooking",
+        "hosting": "Regular guests",
+        "wfh": "Working from home",
+        "exercise": "Exercising at home",
+        "reading_calm": "Reading & quiet time",
+        "kids_play": "Children's play & care"
+      }
+    },
+    "B3": {
+      "title": "Kitchen and living room should be…",
+      "options": {
+        "open": "Fully open",
+        "semi_open": "Semi-open (partition or sliding door)",
+        "closed": "Fully separate"
+      }
+    },
+    "B1C": {
+      "title": "Who is this space mainly for?",
+      "options": {
+        "general_public": "General customers",
+        "premium_clients": "Premium clients",
+        "staff": "Staff",
+        "visitors": "Visitors (patients or clients)"
+      }
+    },
+    "B1CN": {
+      "title": "How many people at the same time, at most?"
+    },
+    "B2C": {
+      "title": "What experience should the space create?",
+      "options": {
+        "trust": "Trust",
+        "intimacy": "Intimacy",
+        "luxury": "Luxury",
+        "energy": "Energy"
+      }
+    },
+    "B3C": {
+      "title": "Do you have a brand identity?",
+      "options": {
+        "has_brand": "Yes, logo and brand colours",
+        "no_brand": "No",
+        "in_progress": "It's being made"
+      }
+    },
+    "B4": {
+      "title": "If only one problem could be solved, which one?",
+      "titleNewBuild": "What is your main concern for the design?",
+      "options": {
+        "storage": "Storage",
+        "daylight": "Daylight",
+        "circulation": "Layout & circulation",
+        "privacy_noise": "Privacy & noise",
+        "identity": "Look & identity"
+      }
+    },
+    "B5": {
+      "title": "What furniture stays?",
+      "options": {
+        "none": "None",
+        "few": "A few key pieces",
+        "most": "Most of it"
+      }
+    },
+    "B5N": {
+      "title": "Which pieces? (optional)",
+      "hint": "e.g. leather sofa, hand-woven rug"
+    },
+    "B1F": {
+      "title": "What is the main goal for the facade?",
+      "options": {
+        "identity": "Identity & distinction",
+        "light_connection": "Light & connection to outside",
+        "reduce_wear": "Fixing wear",
+        "added_value": "Adding property value"
+      }
+    },
+    "B2F": {
+      "title": "Do you know the municipal facade regulations?",
+      "options": {
+        "known": "Yes",
+        "check": "They need checking",
+        "none": "No special rules"
+      }
+    },
+    "B3F": {
+      "title": "Facade orientation",
+      "options": {
+        "north": "North",
+        "south": "South",
+        "east": "East",
+        "west": "West",
+        "unknown": "Not sure"
+      }
+    },
+    "B4F": {
+      "title": "Ground floor use",
+      "options": {
+        "residential": "Residential",
+        "commercial": "Commercial",
+        "parking": "Parking"
+      }
+    },
+    "C1": {
+      "title": "Which feels closer to you?",
+      "options": {
+        "right": "Simple lines",
+        "left": "Panelling & mouldings",
+        "both": "Both / no preference"
+      }
+    },
+    "C2": {
+      "title": "Which mood do you prefer?",
+      "options": {
+        "right": "Wood, cream, warm light",
+        "left": "White, grey, cool light",
+        "both": "Both / no preference"
+      }
+    },
+    "C3": {
+      "title": "Which space feels nicer?",
+      "options": {
+        "right": "Clear, empty surfaces",
+        "left": "Books, objects, pattern",
+        "both": "Both / no preference"
+      }
+    },
+    "C4": {
+      "title": "Where do you feel most at ease?",
+      "options": {
+        "right": "Big window, open view",
+        "left": "Cosy nook, lower ceiling",
+        "both": "Both / no preference"
+      }
+    },
+    "C5": {
+      "title": "Which materials do you prefer?",
+      "options": {
+        "right": "Wood, stone, plants",
+        "left": "Concrete, metal, brick",
+        "both": "Both / no preference"
+      }
+    },
+    "C6": {
+      "title": "Which forms do you like more?",
+      "options": {
+        "right": "Fluid, curved forms",
+        "left": "Angular forms",
+        "both": "Both / no preference"
+      }
+    },
+    "C7": {
+      "title": "Which lighting?",
+      "options": {
+        "right": "Even daylight",
+        "left": "Local light & shadow",
+        "both": "Both / no preference"
+      }
+    },
+    "C8": {
+      "title": "Which colour palette?"
+    },
+    "CF1": {
+      "title": "Which facade feels closer to you?",
+      "options": {
+        "right": "Modern",
+        "left": "Classic",
+        "both": "Both / no preference"
+      }
+    },
+    "CF2": {
+      "title": "Which do you prefer?",
+      "options": {
+        "right": "Unified & simple",
+        "left": "Richly detailed",
+        "both": "Both / no preference"
+      }
+    },
+    "CF3": {
+      "title": "Which materials?",
+      "options": {
+        "right": "Warm: travertine & brick",
+        "left": "Cool: composite & glass",
+        "both": "Both / no preference"
+      }
+    },
+    "CF4": {
+      "title": "Which forms?",
+      "options": {
+        "right": "Curved",
+        "left": "Geometric",
+        "both": "Both / no preference"
+      }
+    },
+    "CF5": {
+      "title": "How should it read on the street?",
+      "options": {
+        "right": "Striking",
+        "left": "In harmony with the street",
+        "both": "Both / no preference"
+      }
+    },
+    "CF6": {
+      "title": "Which colour palette?"
+    },
+    "D1": {
+      "title": "Split 10 points between these",
+      "items": {
+        "efficiency": "Efficiency & order",
+        "aesthetics": "Beauty & impact",
+        "wellbeing": "Calm & wellbeing",
+        "durability": "Durability & easy upkeep"
+      }
+    },
+    "D1F": {
+      "title": "Split 10 points between these",
+      "items": {
+        "durability": "Durability",
+        "aesthetics": "Beauty",
+        "maintenance": "Easy upkeep",
+        "cost": "Construction cost"
+      }
+    },
+    "D2": {
+      "title": "Anything that must stay, or must not be there? (optional)",
+      "hint": "Anything you'd like us to know."
+    }
+  },
+  "brief": {
+    "title": "Design brief",
+    "direction": "Design direction",
+    "program": "Space programme",
+    "materialsPalette": "Suggested materials & palette",
+    "insights": "What I took from your note",
+    "match": "{{percent}}% match",
+    "paletteChosen": "Your choice",
+    "paletteSuggested": "Our suggestion",
+    "footnote": "This brief is a starting point for the design conversation, not a psychological analysis.",
+    "flags": {
+      "inspect_utilities": "Inspect utilities",
+      "check_regulations": "Check regulations",
+      "phased_execution": "Phased works",
+      "child_safety": "Child safety",
+      "accessibility": "Accessibility"
+    },
+    "rules": {
+      "old_building": {
+        "need": "Building over 25 years old",
+        "suggestion": "Inspect plumbing, wiring and gas before design"
+      },
+      "occupied": {
+        "need": "Living in the property during works",
+        "suggestion": "Phased works plan, one zone at a time"
+      },
+      "need_storage": {
+        "need": "Main need: storage",
+        "suggestion": "Integrated storage hidden in the walls"
+      },
+      "need_daylight": {
+        "need": "Main need: daylight",
+        "suggestion": "Open up paths for light and views"
+      },
+      "need_circulation": {
+        "need": "Main need: layout & circulation",
+        "suggestion": "Redefine the circulation routes"
+      },
+      "need_privacy_noise": {
+        "need": "Main need: privacy & noise",
+        "suggestion": "Quiet/active zoning and sound-absorbing materials"
+      },
+      "need_identity": {
+        "need": "Main need: look & identity",
+        "suggestion": "Recreate the space's identity through material and light"
+      },
+      "accessibility": {
+        "need": "Special accessibility needs",
+        "suggestion": "Wide doors, level floors, wheelchair turning space"
+      },
+      "children": {
+        "need": "Children under 12",
+        "suggestion": "Rounded edges and durable, washable materials"
+      },
+      "seniors": {
+        "need": "Seniors at home",
+        "suggestion": "Non-slip floors, ample light, safe bathroom with grab bars"
+      },
+      "pet": {
+        "need": "Pets",
+        "suggestion": "Scratch-resistant, washable floors and fabrics"
+      },
+      "cooking_semi_open": {
+        "need": "Serious cooking + semi-open kitchen",
+        "suggestion": "Kitchen island with a sliding glass partition"
+      },
+      "cooking_open": {
+        "need": "Serious cooking + open kitchen",
+        "suggestion": "Island facing the living room, strong extraction, generous worktop"
+      },
+      "cooking_closed": {
+        "need": "Serious cooking + separate kitchen",
+        "suggestion": "Working kitchen with full-height cabinets and full worktop"
+      },
+      "cooking": {
+        "need": "Serious daily cooking",
+        "suggestion": "More worktop, strong ventilation, storage within reach"
+      },
+      "layout_open": {
+        "need": "Fully open kitchen and living",
+        "suggestion": "Continuous flooring and lighting with soft zoning"
+      },
+      "layout_semi_open": {
+        "need": "Semi-open kitchen and living",
+        "suggestion": "Partition or sliding door to close off when needed"
+      },
+      "layout_closed": {
+        "need": "Separate kitchen",
+        "suggestion": "Own kitchen entrance with controlled sight lines"
+      },
+      "wfh": {
+        "need": "Working from home",
+        "suggestion": "Separate workspace with acoustic separation and good light"
+      },
+      "hosting": {
+        "need": "Regular guests",
+        "suggestion": "Flexible living and dining for guests"
+      },
+      "kids_play": {
+        "need": "Children's play & care",
+        "suggestion": "Play area visible from the living room, with toy storage"
+      },
+      "reading_calm": {
+        "need": "Reading & quiet time",
+        "suggestion": "Cosy reading nook with local light"
+      },
+      "exercise": {
+        "need": "Exercising at home",
+        "suggestion": "Exercise corner with durable flooring and good ventilation"
+      },
+      "keep_most": {
+        "need": "Keeping most furniture",
+        "suggestion": "Layout based on a survey of existing furniture"
+      },
+      "keep_few": {
+        "need": "Keeping a few key pieces",
+        "suggestion": "Design the space around the pieces that stay"
+      },
+      "exp_trust": {
+        "need": "Desired experience: trust",
+        "suggestion": "Transparent reception and dignified, lasting materials"
+      },
+      "exp_intimacy": {
+        "need": "Desired experience: intimacy",
+        "suggestion": "Human scale, warm light, small seating groups"
+      },
+      "exp_luxury": {
+        "need": "Desired experience: luxury",
+        "suggestion": "Signature materials, accent lighting, precise detailing"
+      },
+      "exp_energy": {
+        "need": "Desired experience: energy",
+        "suggestion": "Open, bright space with colour and movement"
+      },
+      "brand_has": {
+        "need": "Existing brand identity",
+        "suggestion": "Bring brand colours and logo into materials and light"
+      },
+      "brand_in_progress": {
+        "need": "Brand identity in progress",
+        "suggestion": "Coordinate with the brand designer before choosing materials"
+      },
+      "brand_none": {
+        "need": "No brand identity",
+        "suggestion": "Propose a spatial identity that can grow into a brand"
+      },
+      "high_capacity": {
+        "need": "50 or more people at once",
+        "suggestion": "Check circulation and emergency exits"
+      },
+      "visitors_waiting": {
+        "need": "Visitors",
+        "suggestion": "Comfortable waiting area with appropriate privacy"
+      },
+      "goal_identity": {
+        "need": "Goal: identity & distinction",
+        "suggestion": "A distinctive facade language for the street"
+      },
+      "goal_light": {
+        "need": "Goal: light & connection",
+        "suggestion": "Larger openings and a terrace or balcony"
+      },
+      "goal_wear": {
+        "need": "Goal: fixing wear",
+        "suggestion": "Low-maintenance materials and repair of damaged areas"
+      },
+      "goal_value": {
+        "need": "Goal: added value",
+        "suggestion": "A lasting facade with controlled construction cost"
+      },
+      "regulations_check": {
+        "need": "Municipal rules unknown",
+        "suggestion": "Check facade regulations before design"
+      },
+      "regulations_known": {
+        "need": "Municipal rules known",
+        "suggestion": "Align the design with the stated regulations"
+      },
+      "orient_south_west": {
+        "need": "South or west facade",
+        "suggestion": "Shading devices and heat-resistant materials"
+      },
+      "orient_north": {
+        "need": "North facade",
+        "suggestion": "Maximise daylight and use warm materials"
+      },
+      "orient_east": {
+        "need": "East facade",
+        "suggestion": "Use morning light with light shading"
+      },
+      "orient_unknown": {
+        "need": "Orientation unknown",
+        "suggestion": "Survey orientation and light on site"
+      },
+      "ground_commercial": {
+        "need": "Commercial ground floor",
+        "suggestion": "Shopfront and signage zone integrated with the facade"
+      },
+      "ground_parking": {
+        "need": "Parking on the ground floor",
+        "suggestion": "Parking entrance and ventilation integrated with the facade"
+      },
+      "ground_residential": {
+        "need": "Residential ground floor",
+        "suggestion": "Private entrance that protects privacy"
+      },
+      "space_bedroom": {
+        "need": "Bedroom",
+        "suggestion": "Soft light, built-in wardrobes, acoustic calm"
+      },
+      "space_bathroom": {
+        "need": "Bathroom",
+        "suggestion": "Waterproof, non-slip materials and proper ventilation"
+      },
+      "space_entrance": {
+        "need": "Entrance & hallway",
+        "suggestion": "Integrated shoe and coat storage, welcoming light"
+      },
+      "space_kitchen": {
+        "need": "Kitchen",
+        "suggestion": "Efficient work triangle and full-height storage"
+      },
+      "space_living": {
+        "need": "Living & reception",
+        "suggestion": "Conversation-centred layout and layered lighting"
+      },
+      "space_whole": {
+        "need": "Whole unit",
+        "suggestion": "One consistent design language across all spaces"
+      }
+    }
+  },
+  "estimate": {
+    "title": "Cost & time estimate",
+    "tiers": {
+      "economy": "Economy",
+      "standard": "Standard",
+      "luxury": "Luxury"
+    },
+    "suggested": "Our suggestion",
+    "range": "{{min}} – {{max}}",
+    "weeks": "{{min}}–{{max}} weeks",
+    "sample": "Demo version: sample rates",
+    "disclaimer": "This is an approximate estimate; the final price is set after a site visit and review by Rina Design's experts.",
+    "unavailable": "Our experts will provide an estimate for this after review."
   }
 }

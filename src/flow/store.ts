@@ -1,0 +1,234 @@
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { QualityTier } from '../config/personas';
+import {
+  isComplete,
+  isValidAnswer,
+  QUESTION_BY_ID,
+  visibleQuestions,
+  type AnswerValue,
+  type Answers,
+  type Question,
+  type SectionId,
+} from '../config/questions';
+
+/**
+ * The visit as a small state machine (RINA-PLAN-v3 §2, §3):
+ *
+ *   welcome ──start──▶ questions ──(last step)──▶ brief ──▶ estimate ──▶ form ──▶ done
+ *      ▲                  │ back at step 0
+ *      └──────────────────┘
+ *
+ * Stations (camera yaw): welcome 0°, questions 90°, brief + portfolio 180°, estimate + form 270°.
+ * Progress is kept in sessionStorage until the tab closes (wrapped in try/catch).
+ */
+
+export type Stage = 'welcome' | 'questions' | 'brief' | 'estimate' | 'form' | 'done';
+
+export const STATION_YAW: Record<Stage, number> = {
+  welcome: 0,
+  questions: 90,
+  brief: 180,
+  estimate: 270,
+  form: 270,
+  done: 270,
+};
+
+/** Anonymous analytics event for `flow_events` — never contains answers or personal data. */
+export interface FlowEvent {
+  name: 'stage_enter' | 'step_view' | 'step_answer' | 'step_skip' | 'step_back';
+  stage: Stage;
+  questionId?: string;
+  step?: number;
+}
+
+export interface FlowState {
+  stage: Stage;
+  answers: Answers;
+  /** Index into visibleQuestions(answers) */
+  step: number;
+  /** Quality tier picked by the client at the estimate station (undefined = use suggestion) */
+  tier: QualityTier | undefined;
+
+  start(): void;
+  /** Stores a valid answer for a visible question. Returns false (and stores nothing) if invalid. */
+  answer(questionId: string, value: AnswerValue): boolean;
+  /** Next step; leaving the last step moves to the brief. Returns false if the current step blocks. */
+  next(): boolean;
+  /** Skips an optional question */
+  skip(): boolean;
+  back(): void;
+  goTo(stage: Exclude<Stage, 'welcome' | 'questions'>): boolean;
+  setTier(tier: QualityTier): void;
+  reset(): void;
+}
+
+export interface Progress {
+  section: SectionId;
+  /** 1-based */
+  step: number;
+  total: number;
+}
+
+// ------------------------------------------------------------------ selectors
+
+export function currentQuestion(s: Pick<FlowState, 'answers' | 'step' | 'stage'>): Question | undefined {
+  return s.stage === 'questions' ? visibleQuestions(s.answers)[s.step] : undefined;
+}
+
+export function progress(s: Pick<FlowState, 'answers' | 'step'>): Progress | undefined {
+  const qs = visibleQuestions(s.answers);
+  const q = qs[s.step];
+  return q ? { section: q.section, step: s.step + 1, total: qs.length } : undefined;
+}
+
+// ------------------------------------------------------------------ storage
+
+const memory = new Map<string, string>();
+const safeSessionStorage: StateStorage = {
+  getItem: (k) => {
+    try {
+      return sessionStorage.getItem(k);
+    } catch {
+      return memory.get(k) ?? null;
+    }
+  },
+  setItem: (k, v) => {
+    try {
+      sessionStorage.setItem(k, v);
+    } catch {
+      memory.set(k, v);
+    }
+  },
+  removeItem: (k) => {
+    try {
+      sessionStorage.removeItem(k);
+    } catch {
+      memory.delete(k);
+    }
+  },
+};
+
+// ------------------------------------------------------------------ store
+
+const ORDER: Stage[] = ['welcome', 'questions', 'brief', 'estimate', 'form', 'done'];
+const initial = { stage: 'welcome' as Stage, answers: {} as Answers, step: 0, tier: undefined as QualityTier | undefined };
+
+export interface FlowStoreOptions {
+  /** Receives anonymous events (phase 3 posts them to api/events) */
+  onEvent?: (e: FlowEvent) => void;
+  /** Persist to sessionStorage (default true) */
+  persist?: boolean;
+}
+
+export function createFlowStore({ onEvent, persist: usePersist = true }: FlowStoreOptions = {}): StoreApi<FlowState> {
+  const emit = (e: FlowEvent) => {
+    try {
+      onEvent?.(e);
+    } catch {
+      /* analytics must never break the flow */
+    }
+  };
+
+  const creator = (set: StoreApi<FlowState>['setState'], get: StoreApi<FlowState>['getState']): FlowState => {
+    const enter = (stage: Stage, step = get().step) => {
+      set({ stage, step });
+      emit({ name: 'stage_enter', stage });
+      if (stage === 'questions') {
+        const q = visibleQuestions(get().answers)[step];
+        emit({ name: 'step_view', stage, questionId: q?.id, step });
+      }
+    };
+    const viewStep = (step: number) => {
+      set({ step });
+      const q = visibleQuestions(get().answers)[step];
+      emit({ name: 'step_view', stage: 'questions', questionId: q?.id, step });
+    };
+
+    return {
+      ...initial,
+
+      start() {
+        if (get().stage === 'welcome') enter('questions', 0);
+      },
+
+      answer(questionId, value) {
+        const s = get();
+        const q = QUESTION_BY_ID.get(questionId);
+        if (s.stage !== 'questions' || !q) return false;
+        if (!visibleQuestions(s.answers).some((v) => v.id === questionId)) return false;
+        if (!isValidAnswer(q, value)) return false;
+        set({ answers: { ...s.answers, [questionId]: value } });
+        emit({ name: 'step_answer', stage: 'questions', questionId, step: s.step });
+        return true;
+      },
+
+      next() {
+        const s = get();
+        if (s.stage !== 'questions') return false;
+        const qs = visibleQuestions(s.answers);
+        const q = qs[s.step];
+        if (!q) return false;
+        const v = s.answers[q.id];
+        if (v === undefined ? !q.optional : !isValidAnswer(q, v)) return false;
+        if (s.step + 1 < qs.length) viewStep(s.step + 1);
+        else if (isComplete(s.answers)) enter('brief');
+        else return false;
+        return true;
+      },
+
+      skip() {
+        const s = get();
+        const q = currentQuestion(s);
+        if (!q?.optional) return false;
+        const { [q.id]: _dropped, ...rest } = s.answers;
+        set({ answers: rest });
+        emit({ name: 'step_skip', stage: 'questions', questionId: q.id, step: s.step });
+        return get().next();
+      },
+
+      back() {
+        const s = get();
+        if (s.stage === 'questions') {
+          emit({ name: 'step_back', stage: 'questions', questionId: currentQuestion(s)?.id, step: s.step });
+          if (s.step > 0) viewStep(s.step - 1);
+          else enter('welcome', 0);
+        } else if (s.stage === 'brief') {
+          enter('questions', visibleQuestions(s.answers).length - 1);
+        } else if (s.stage === 'estimate' || s.stage === 'form') {
+          enter(ORDER[ORDER.indexOf(s.stage) - 1]!);
+        }
+      },
+
+      goTo(stage) {
+        const s = get();
+        // Only forward one stage at a time, or back to any stage already reached after the questions
+        const from = ORDER.indexOf(s.stage);
+        const to = ORDER.indexOf(stage);
+        if (to < 2 || !isComplete(s.answers)) return false;
+        if (s.stage === 'done') return false;
+        if (to > from + 1) return false;
+        enter(stage);
+        return true;
+      },
+
+      setTier(tier) {
+        set({ tier });
+      },
+
+      reset() {
+        set({ ...initial });
+        emit({ name: 'stage_enter', stage: 'welcome' });
+      },
+    };
+  };
+
+  if (!usePersist) return createStore<FlowState>()(creator);
+  return createStore<FlowState>()(
+    persist(creator, {
+      name: 'rina.flow.v1',
+      storage: createJSONStorage(() => safeSessionStorage),
+      partialize: (s) => ({ stage: s.stage, answers: s.answers, step: s.step, tier: s.tier }) as unknown as FlowState,
+    }),
+  );
+}
