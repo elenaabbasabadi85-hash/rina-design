@@ -1,0 +1,492 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { isValidAnswer, type LocationValue, type NumberQuestion, type Question } from '../config/questions';
+import { currentQuestion } from '../flow/store';
+import { formatNumber } from '../i18n/format';
+import { validateLead, type Lead, type LeadField } from '../lead/validate';
+import { parseLocalizedNumber } from '../lib/digits';
+import { useBrief } from '../scene/stations/BriefStation';
+import { useEstimate } from '../scene/stations/EstimateStation';
+import { music } from './audio';
+import { flowStore, useFlow } from './flow';
+import { clampZoom, useUi, writeMuted, type View } from './uiStore';
+
+const glass = 'border border-[rgba(200,164,106,0.45)] bg-[rgba(40,32,26,0.62)] backdrop-blur-md';
+const btn = 'min-h-11 rounded-full px-4 text-sm transition-colors focus-visible:outline-2';
+const btnPrimary = `${btn} bg-accent font-bold text-plaque hover:bg-accent-soft`;
+const btnGhost = `${btn} border border-white/30 text-white hover:border-accent`;
+
+/** Requests the office has not received yet (phase 3 sends them to api/leads). Memory only. */
+export const pendingLeads: Lead[] = [];
+
+export function Overlays({ onExit }: { onExit: () => void }) {
+  return (
+    <>
+      <TopBar onExit={onExit} />
+      <Nav />
+      <BackButton />
+      <InputBar />
+      <ZoomControls />
+      <FormDialog />
+      <Loader />
+      <FpsMeter />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ top bar
+
+function TopBar({ onExit }: { onExit: () => void }) {
+  const { t } = useTranslation();
+  const muted = useUi((s) => s.muted);
+  const toggleMute = () => {
+    const m = !muted;
+    useUi.getState().set({ muted: m });
+    writeMuted(m);
+    music.setMuted(m);
+  };
+  return (
+    <>
+      <div className="pointer-events-none fixed top-4 z-10 font-en text-[13px] font-bold tracking-[0.35em] text-white/85 ltr:left-5 rtl:right-5">
+        RINA DESIGN
+      </div>
+      <div className="fixed top-3 z-10 flex gap-2 ltr:right-4 rtl:left-4">
+        <button type="button" onClick={toggleMute} aria-pressed={muted} className={`${glass} ${btn} text-white`}>
+          <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span> {muted ? t('experience.unmute') : t('experience.mute')}
+        </button>
+        <button type="button" onClick={onExit} className={`${glass} ${btn} text-white`}>
+          {t('experience.exit')}
+        </button>
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ station nav
+
+const VIEWS: View[] = ['welcome', 'questions', 'brief', 'estimate'];
+
+function Nav() {
+  const { t } = useTranslation();
+  const view = useUi((s) => s.view);
+  const lookUp = useUi((s) => s.lookUp);
+  const zoom = useUi((s) => s.zoom);
+  if (zoom) return null;
+  return (
+    <nav aria-label={t('experience.nav.label')} className={`${glass} fixed bottom-4 left-1/2 z-10 flex max-w-[96vw] -translate-x-1/2 gap-1 overflow-x-auto rounded-full p-1.5`}>
+      {VIEWS.map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-current={(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp ? 'true' : undefined}
+          onClick={() => useUi.getState().goView(v)}
+          className={`${btn} whitespace-nowrap ${(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp ? 'bg-accent font-bold text-plaque' : 'text-white/80 hover:text-white'}`}
+        >
+          {t(`experience.nav.${v}`)}
+        </button>
+      ))}
+      <button
+        type="button"
+        aria-pressed={lookUp}
+        onClick={() => useUi.getState().set({ lookUp: !lookUp, zoom: null })}
+        className={`${btn} whitespace-nowrap ${lookUp ? 'bg-accent font-bold text-plaque' : 'text-white/80 hover:text-white'}`}
+      >
+        {t('experience.nav.ceiling')}
+      </button>
+    </nav>
+  );
+}
+
+function BackButton() {
+  const { t } = useTranslation();
+  const stage = useFlow((s) => s.stage);
+  const view = useUi((s) => s.view);
+  if (stage !== 'questions' || view !== 'questions') return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        useUi.getState().set({ locationKind: null, draft: '' });
+        flowStore.getState().back();
+      }}
+      className={`${glass} ${btn} fixed top-16 z-10 text-white ltr:left-4 rtl:right-4`}
+    >
+      <span aria-hidden="true">{'›'}</span> {t('flow.back')}
+    </button>
+  );
+}
+
+// ------------------------------------------------------------------ typed answers
+
+const EXAMPLES: Record<string, number> = { A4: 120, A4L: 400, A4F: 4, A4W: 12, B1CN: 20 };
+
+function InputBar() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const stage = useFlow((s) => s.stage);
+  const answers = useFlow((s) => s.answers);
+  const step = useFlow((s) => s.step);
+  const view = useUi((s) => s.view);
+  const locationKind = useUi((s) => s.locationKind);
+  const q = currentQuestion({ stage, answers, step });
+  const mode: 'number' | 'text' | 'province' | null =
+    !q || view !== 'questions'
+      ? null
+      : q.type === 'number'
+        ? 'number'
+        : q.type === 'text'
+          ? 'text'
+          : q.type === 'location' && (locationKind ?? (answers.A5 as LocationValue | undefined)?.kind) === 'province'
+            ? 'province'
+            : null;
+
+  const [value, setValue] = useState('');
+  const [province, setProvince] = useState('');
+  const [city, setCity] = useState('');
+  const [error, setError] = useState('');
+  const first = useRef<HTMLInputElement>(null);
+
+  // prefill from the stored answer whenever the question changes
+  useEffect(() => {
+    setError('');
+    if (!q || !mode) return;
+    const stored = answers[q.id];
+    if (mode === 'province') {
+      const l = stored as LocationValue | undefined;
+      setProvince(l?.kind === 'province' ? l.province : '');
+      setCity(l?.kind === 'province' ? l.city : '');
+      useUi.getState().set({ draft: l?.kind === 'province' ? `${l.province}، ${l.city}` : '' });
+    } else {
+      const v = typeof stored === 'number' ? formatNumber(stored, lang).replace(/[٬,]/g, '') : typeof stored === 'string' ? stored : '';
+      setValue(v);
+      useUi.getState().set({ draft: v });
+    }
+    const id = window.setTimeout(() => first.current?.focus(), 60);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q?.id, mode]);
+
+  if (!q || !mode) return null;
+
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    const flow = flowStore.getState();
+    if (mode === 'province') {
+      const v: LocationValue = { kind: 'province', province: province.trim(), city: city.trim() };
+      if (!isValidAnswer(q, v)) return setError(t('experience.input.required'));
+      flow.answer(q.id, v);
+      flow.next();
+      return;
+    }
+    if (mode === 'number') {
+      const nq = q as NumberQuestion;
+      if (!value.trim() && q.optional) return void flow.skip();
+      const n = parseLocalizedNumber(value);
+      if (n === null || !isValidAnswer(q, n))
+        return setError(t('experience.input.range', { min: formatNumber(nq.min, lang), max: formatNumber(nq.max, lang) }));
+      flow.answer(q.id, n);
+      flow.next();
+      return;
+    }
+    // text
+    if (!value.trim()) return q.optional ? void flow.skip() : setError(t('experience.input.required'));
+    if (!flow.answer(q.id, value.trim())) return setError(t('experience.input.required'));
+    flow.next();
+  };
+
+  const maxLength = q.type === 'text' ? (q as Extract<Question, { type: 'text' }>).maxLength : undefined;
+  const field = 'min-w-0 flex-1 bg-transparent px-4 py-2 text-white outline-none placeholder:text-white/40';
+
+  return (
+    <form onSubmit={submit} className="fixed bottom-20 left-1/2 z-10 w-[min(600px,94vw)] -translate-x-1/2">
+      {error && (
+        <p role="alert" className="mb-2 text-center text-sm text-[#ffd7a8]">
+          {error}
+        </p>
+      )}
+      <div className={`${glass} flex items-center gap-2 rounded-full p-1.5`}>
+        {mode === 'province' ? (
+          <>
+            <input
+              ref={first}
+              aria-label={t('experience.location.provincePlaceholder')}
+              placeholder={t('experience.location.provincePlaceholder')}
+              value={province}
+              maxLength={60}
+              onChange={(e) => {
+                setProvince(e.target.value);
+                useUi.getState().set({ draft: `${e.target.value}، ${city}` });
+              }}
+              className={field}
+            />
+            <input
+              aria-label={t('experience.location.cityPlaceholder')}
+              placeholder={t('experience.location.cityPlaceholder')}
+              value={city}
+              maxLength={60}
+              onChange={(e) => {
+                setCity(e.target.value);
+                useUi.getState().set({ draft: `${province}، ${e.target.value}` });
+              }}
+              className={field}
+            />
+          </>
+        ) : (
+          <input
+            ref={first}
+            aria-label={t('experience.input.label')}
+            inputMode={mode === 'number' ? 'decimal' : 'text'}
+            placeholder={
+              mode === 'number'
+                ? t('experience.input.numberPlaceholder', { example: formatNumber(EXAMPLES[q.id] ?? 10, lang) })
+                : t(`questions.${q.id}.hint`, { defaultValue: t('experience.input.textPlaceholder') })
+            }
+            value={value}
+            maxLength={maxLength}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError('');
+              useUi.getState().set({ draft: e.target.value });
+            }}
+            className={field}
+          />
+        )}
+        <button type="submit" className={btnPrimary}>
+          {t('flow.continue')}
+        </button>
+        {q.optional && (
+          <button type="button" onClick={() => flowStore.getState().skip()} className={btnGhost}>
+            {t('flow.skip')}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+// ------------------------------------------------------------------ zoom (portfolio only)
+
+function ZoomControls() {
+  const { t } = useTranslation();
+  const zoom = useUi((s) => s.zoom);
+  if (!zoom) return null;
+  const set = (level: number) => useUi.getState().setZoom({ ...zoom, level: clampZoom(level) });
+  return (
+    <div className={`${glass} fixed bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full p-1.5`}>
+      <button type="button" aria-label={t('experience.portfolio.zoomIn')} onClick={() => set(zoom.level * 1.25)} className={`${btnGhost} w-11 text-lg`}>
+        +
+      </button>
+      <button type="button" aria-label={t('experience.portfolio.zoomOut')} onClick={() => set(zoom.level / 1.25)} className={`${btnGhost} w-11 text-lg`}>
+        −
+      </button>
+      <span className="px-2 text-xs text-white/70">{t('experience.portfolio.zoomHint')}</span>
+      <button type="button" onClick={() => useUi.getState().setZoom(null)} className={btnPrimary}>
+        {t('experience.portfolio.close')}
+      </button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ consultation form (FR-7)
+
+function FormDialog() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const open = useUi((s) => s.formOpen);
+  const stage = useFlow((s) => s.stage);
+  const answers = useFlow((s) => s.answers);
+  const brief = useBrief();
+  const est = useEstimate();
+  const [f, setF] = useState({ name: '', mobile: '', email: '', bestTime: 'any', notes: '', consent: false });
+  const [errors, setErrors] = useState<Partial<Record<LeadField, true>>>({});
+  const [sentName, setSentName] = useState('');
+  const firstField = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) window.setTimeout(() => firstField.current?.focus(), 50);
+  }, [open]);
+
+  if (!open) return null;
+
+  const close = () => {
+    useUi.getState().set({ formOpen: false });
+    if (flowStore.getState().stage === 'form') flowStore.getState().back();
+  };
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    const r = validateLead({ ...f, bestTime: f.bestTime as Lead['bestTime'], consent: f.consent as true });
+    if (!r.ok) return setErrors(r.errors);
+    pendingLeads.push(r.lead);
+    setSentName(r.lead.name);
+    flowStore.getState().goTo('done');
+  };
+
+  const loc = answers.A5 as LocationValue | undefined;
+  const location = !loc ? '' : loc.kind === 'tehran' ? t('experience.form.tehranDistrict', { d: formatNumber(loc.district, lang) }) : `${loc.province}، ${loc.city}`;
+  const qty = (answers.A4 ?? answers.A4L ?? answers.A4F) as number | undefined;
+  const result = est?.result;
+  const summary: [string, string][] = [
+    [t('experience.form.summary.work'), answers.A1 ? t(`questions.A1.options.${answers.A1 as string}`) : ''],
+    [t('experience.form.summary.area'), qty !== undefined && result?.status === 'ok' ? `${formatNumber(qty, lang)} ${t(`units.${result.unit}`)}` : ''],
+    [t('experience.form.summary.location'), location],
+    [t('experience.form.summary.start'), answers.A8 ? t(`questions.A8.options.${answers.A8 as string}`) : ''],
+    [t('experience.form.summary.persona'), brief ? t(`personas.${brief.persona}.name`) : ''],
+    [
+      t('experience.form.summary.estimate'),
+      result?.status === 'ok'
+        ? t('experience.estimateCard.millionRange', { min: formatNumber(result.cost.min / 1e6, lang), max: formatNumber(result.cost.max / 1e6, lang) })
+        : '',
+    ],
+  ];
+
+  const input = 'w-full rounded-xl border border-white/25 bg-white/5 px-4 py-2.5 text-white outline-none focus:border-accent';
+  const label = 'mt-3 mb-1 block text-xs text-white/75';
+  const err = (k: LeadField) => (errors[k] ? <p className="mt-1 text-xs text-[#ffd7a8]">{t(`experience.form.errors.${k}`)}</p> : null);
+  const done = stage === 'done';
+
+  return (
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[rgba(10,8,6,0.4)] p-3" onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="lead-title" className={`${glass} max-h-[92vh] w-[min(460px,94vw)] overflow-auto rounded-3xl p-6 text-white`}>
+        {done ? (
+          <>
+            <h2 id="lead-title" className="mb-2 text-xl font-bold">
+              {t('experience.form.doneTitle')} ✓
+            </h2>
+            <p className="mb-3 text-sm leading-7 text-white/85">{t('experience.form.doneBody', { name: sentName })}</p>
+            <p className="mb-4 text-xs text-white/60">{t('experience.form.offlineNote')}</p>
+            <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnPrimary}>
+              {t('experience.form.close')}
+            </button>
+          </>
+        ) : (
+          <form onSubmit={send} noValidate>
+            <h2 id="lead-title" className="text-xl font-bold">
+              {t('experience.form.title')}
+            </h2>
+            <p className="mt-1 mb-3 text-sm text-white/80">{t('experience.form.intro')}</p>
+            <dl className="rounded-xl bg-white/5 px-4 py-3 text-[12.5px] leading-7">
+              {summary
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="inline font-bold">{k}: </dt>
+                    <dd className="inline">{v}</dd>
+                  </div>
+                ))}
+            </dl>
+            <label className={label} htmlFor="lead-name">
+              {t('experience.form.name')} *
+            </label>
+            <input id="lead-name" ref={firstField} autoComplete="name" className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={!!errors.name} />
+            {err('name')}
+            <label className={label} htmlFor="lead-mobile">
+              {t('experience.form.mobile')} *
+            </label>
+            <input
+              id="lead-mobile"
+              inputMode="tel"
+              autoComplete="tel"
+              dir="ltr"
+              placeholder={t('experience.form.mobilePlaceholder')}
+              className={`${input} rtl:text-right`}
+              value={f.mobile}
+              onChange={(e) => setF({ ...f, mobile: e.target.value })}
+              aria-invalid={!!errors.mobile}
+            />
+            {err('mobile')}
+            <label className={label} htmlFor="lead-email">
+              {t('experience.form.email')}
+            </label>
+            <input id="lead-email" inputMode="email" autoComplete="email" dir="ltr" className={`${input} rtl:text-right`} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} aria-invalid={!!errors.email} />
+            {err('email')}
+            <label className={label} htmlFor="lead-time">
+              {t('experience.form.bestTime')}
+            </label>
+            <select id="lead-time" className={`${input} [&>option]:text-black`} value={f.bestTime} onChange={(e) => setF({ ...f, bestTime: e.target.value })}>
+              {(['morning', 'noon', 'evening', 'any'] as const).map((k) => (
+                <option key={k} value={k}>
+                  {t(`experience.form.times.${k}`)}
+                </option>
+              ))}
+            </select>
+            <label className={label} htmlFor="lead-notes">
+              {t('experience.form.notes')}
+            </label>
+            <textarea id="lead-notes" maxLength={500} className={`${input} min-h-16`} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            {err('notes')}
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1.5 accent-[#C8A46A]" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} aria-invalid={!!errors.consent} />
+              <span>{t('experience.form.consent')}</span>
+            </label>
+            {err('consent')}
+            <div className="mt-4 flex gap-2">
+              <button type="submit" className={`${btnPrimary} flex-1`}>
+                {t('experience.form.send')}
+              </button>
+              <button type="button" onClick={close} className={`${btnGhost} flex-1`}>
+                {t('experience.form.close')}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ loader & fps
+
+function Loader() {
+  const { t } = useTranslation();
+  const ready = useUi((s) => s.panoReady && s.fontsReady);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(() => setGone(true), 900);
+    return () => window.clearTimeout(id);
+  }, [ready]);
+  if (gone) return null;
+  return (
+    <div
+      aria-live="polite"
+      className={`fixed inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-page transition-opacity duration-700 ${ready ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+    >
+      <b className="font-en text-lg tracking-[0.35em] text-white">RINA DESIGN</b>
+      <div className="h-[3px] w-44 overflow-hidden rounded bg-white/15">
+        <i className="block h-full w-1/2 animate-pulse bg-accent" />
+      </div>
+      <span className="text-sm text-white/70">{t('experience.loading')}</span>
+      <span className="text-xs text-white/50">{t('experience.dragHint')}</span>
+    </div>
+  );
+}
+
+function FpsMeter() {
+  const { t } = useTranslation();
+  const enabled = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fps');
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let frames = 0;
+    let last = performance.now();
+    let raf = 0;
+    const loop = (now: number) => {
+      frames++;
+      if (now - last >= 1000) {
+        setFps(Math.round((frames * 1000) / (now - last)));
+        frames = 0;
+        last = now;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [enabled]);
+  if (!enabled) return null;
+  return (
+    <div className={`${glass} fixed top-16 z-10 rounded-full px-3 py-1 font-en text-xs text-white ltr:right-4 rtl:left-4`}>
+      {fps} {t('experience.fps')}
+    </div>
+  );
+}

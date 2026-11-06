@@ -1,11 +1,32 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HeroLines } from './HeroLines';
 import { LangToggle } from './LangToggle';
 
+// The 3D experience is a separate chunk so the host page stays light.
+const Experience = lazy(() => import('../experience/Experience'));
+
+/** `#space` in the URL opens the experience directly (shareable link, tests). */
+const HASH = '#space';
+
 export function App() {
   const { t } = useTranslation();
-  const [notice, setNotice] = useState(false);
+  const [open, setOpen] = useState(() => typeof location !== 'undefined' && location.hash === HASH);
+
+  useEffect(() => {
+    const onHash = () => setOpen(location.hash === HASH);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const enter = () => {
+    if (location.hash !== HASH) history.pushState(null, '', HASH);
+    setOpen(true);
+  };
+  const exit = () => {
+    if (location.hash === HASH) history.pushState(null, '', location.pathname + location.search);
+    setOpen(false);
+  };
 
   return (
     <div className="relative flex min-h-full flex-col overflow-hidden bg-plaque text-white">
@@ -27,19 +48,16 @@ export function App() {
 
       <button
         type="button"
-        onClick={() => setNotice(true)}
+        onClick={enter}
         className="cta-breathe fixed bottom-6 z-20 min-h-12 rounded-full bg-accent px-6 py-3 font-bold text-plaque shadow-[0_0_32px_-4px_var(--rd-accent)] ltr:right-6 rtl:left-6"
       >
         {t('host.cta')}
       </button>
 
-      <div aria-live="polite" className="sr-only">
-        {notice ? t('host.comingSoon') : ''}
-      </div>
-      {notice && (
-        <div className="fixed bottom-24 z-20 rounded-2xl border border-white/15 bg-black/50 px-5 py-3 text-sm backdrop-blur ltr:right-6 rtl:left-6">
-          {t('host.comingSoon')}
-        </div>
+      {open && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-page" aria-busy="true" />}>
+          <Experience onExit={exit} />
+        </Suspense>
       )}
     </div>
   );

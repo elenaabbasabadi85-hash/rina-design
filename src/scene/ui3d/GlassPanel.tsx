@@ -1,0 +1,172 @@
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DependencyList } from 'react';
+import * as THREE from 'three';
+import { useUi } from '../../experience/uiStore';
+import { glass, type G } from './canvas2d';
+import { placement, type Placement } from './place';
+
+/** Texture pixels per metre. 260 keeps a 3 m panel under 800 px wide (fine for HD 620). */
+export const PX_PER_M = 260;
+
+export interface Region {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  enabled?: boolean;
+}
+
+export interface PaintState {
+  hot: boolean;
+  sel: boolean;
+  /** id of the hovered click region, if any */
+  hotRegion: string | null;
+}
+
+export interface GlassPanelProps {
+  /** Size in metres */
+  w: number;
+  h: number;
+  at: Placement;
+  /** Draws the panel content on top of the glass background. Pixel units (W × H). */
+  draw: (g: G, W: number, H: number, s: PaintState) => void;
+  /** Repaint when any of these change */
+  deps: DependencyList;
+  onClick?: () => void;
+  /** Clickable sub-areas in pixel units (for −/+ buttons, grids…) */
+  regions?: Region[];
+  onRegionClick?: (id: string) => void;
+  selected?: boolean;
+  /** Draw no glass background (content only) */
+  bare?: boolean;
+  /** Higher texture resolution (e.g. portfolio frames, used when zooming) */
+  pxPerM?: number;
+  /** Accessible label exposed via data attribute for tests / screen-reader layer */
+  label?: string;
+}
+
+const CLICK_SLOP_PX = 6;
+
+export function GlassPanel({
+  w,
+  h,
+  at,
+  draw,
+  deps,
+  onClick,
+  regions,
+  onRegionClick,
+  selected = false,
+  bare = false,
+  pxPerM = PX_PER_M,
+  label,
+}: GlassPanelProps) {
+  const fontsReady = useUi((s) => s.fontsReady);
+  const lang = useUi((s) => s.lang);
+  const reducedMotion = useUi((s) => s.reducedMotion);
+  const [hot, setHot] = useState(false);
+  const [hotRegion, setHotRegion] = useState<string | null>(null);
+  const group = useRef<THREE.Group>(null);
+  const phase = useMemo(() => Math.random() * 6, []);
+  const interactive = !!onClick || !!onRegionClick;
+
+  const { canvas, ctx, texture } = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * pxPerM);
+    canvas.height = Math.round(h * pxPerM);
+    const ctx = canvas.getContext('2d')!;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return { canvas, ctx, texture };
+  }, [w, h, pxPerM]);
+
+  useEffect(() => () => texture.dispose(), [texture]);
+
+  useLayoutEffect(() => {
+    const W = canvas.width;
+    const H = canvas.height;
+    const s: PaintState = { hot: hot && !!onClick, sel: selected, hotRegion };
+    if (bare) ctx.clearRect(0, 0, W, H);
+    else glass(ctx, W, H, s.hot, selected);
+    draw(ctx, W, H, s);
+    texture.needsUpdate = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvas, ctx, texture, hot, hotRegion, selected, bare, fontsReady, lang, ...deps]);
+
+  const base = useMemo(() => placement(at), [at.angle, at.radius, at.y, at.offset ?? 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // gentle float + "come forward" when hovered / selected (towards the camera at the centre)
+  const forward = useRef(0);
+  useFrame((state, dt) => {
+    const g = group.current;
+    if (!g) return;
+    const target = selected ? 0.08 : hot && onClick ? 0.04 : 0;
+    forward.current += (target - forward.current) * Math.min(1, dt * 10);
+    const k = 1 - forward.current / Math.max(0.01, Math.hypot(base.position.x, base.position.z));
+    const bob = reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 1.1 + phase) * 0.015;
+    g.position.set(base.position.x * k, base.position.y + bob, base.position.z * k);
+  });
+
+  const regionAt = (e: ThreeEvent<PointerEvent | MouseEvent>): Region | undefined => {
+    if (!regions || !e.uv) return undefined;
+    const x = e.uv.x * canvas.width;
+    const y = (1 - e.uv.y) * canvas.height;
+    return regions.find((r) => r.enabled !== false && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+  };
+
+  const setCursor = (on: boolean) => {
+    document.body.style.cursor = on ? 'pointer' : '';
+  };
+
+  return (
+    <group ref={group} position={base.position} quaternion={base.quaternion}>
+      <mesh
+        userData={{ label }}
+        onPointerOver={
+          interactive
+            ? (e) => {
+                e.stopPropagation();
+                setHot(true);
+                if (onClick) setCursor(true);
+              }
+            : undefined
+        }
+        onPointerOut={
+          interactive
+            ? () => {
+                setHot(false);
+                setHotRegion(null);
+                setCursor(false);
+              }
+            : undefined
+        }
+        onPointerMove={
+          regions
+            ? (e) => {
+                const r = regionAt(e);
+                const id = r?.id ?? null;
+                if (id !== hotRegion) setHotRegion(id);
+                setCursor(!!r || !!onClick);
+              }
+            : undefined
+        }
+        onClick={
+          interactive
+            ? (e) => {
+                e.stopPropagation();
+                if (e.delta > CLICK_SLOP_PX) return; // it was a drag-to-look
+                const r = regionAt(e);
+                if (r && onRegionClick) onRegionClick(r.id);
+                else if (onClick) onClick();
+              }
+            : undefined
+        }
+      >
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}

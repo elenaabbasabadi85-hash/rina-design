@@ -87,7 +87,7 @@
     "back": "Back",
     "continue": "Continue",
     "skip": "Skip",
-    "pointsLeft": "Points left: {{count}}",
+    "pointsLeft": "Points left: {{left}}",
     "sampleImage": "Sample image"
   },
   "units": {
@@ -688,5 +688,137 @@
     "sample": "Demo version: sample rates",
     "disclaimer": "This is an approximate estimate; the final price is set after a site visit and review by Rina Design's experts.",
     "unavailable": "Our experts will provide an estimate for this after review."
+  },
+  "experience": {
+    "loading": "Preparing the space…",
+    "dragHint": "Drag to look around",
+    "exit": "Exit",
+    "mute": "Mute",
+    "unmute": "Play sound",
+    "nav": {
+      "label": "Stations",
+      "welcome": "Welcome",
+      "questions": "Details & questions",
+      "brief": "Brief & portfolio",
+      "estimate": "Estimate & request",
+      "ceiling": "Look up"
+    },
+    "welcome": {
+      "title": "Rina Design",
+      "line1": "Every space has a story;",
+      "line2": "let's discover yours together.",
+      "ask": "How can I help you?",
+      "start": "I have a design or renovation",
+      "resume": "Continue the questions",
+      "portfolio": "Portfolio"
+    },
+    "input": {
+      "numberHint": "Type the number in the box below",
+      "textHint": "Write in the box below",
+      "range": "Please enter a number between {{min}} and {{max}}",
+      "required": "This step is required",
+      "numberPlaceholder": "e.g. {{example}}",
+      "textPlaceholder": "Anything that comes to mind…",
+      "label": "Your answer"
+    },
+    "location": {
+      "district": "Which Tehran district?",
+      "provinceTitle": "Type the province and city",
+      "provincePlaceholder": "Province",
+      "cityPlaceholder": "City",
+      "change": "Change"
+    },
+    "counters": {
+      "atLeastOne": "Add at least one person"
+    },
+    "pair": {
+      "chooseHint": "Pick the picture that feels closer to you"
+    },
+    "notReady": {
+      "brief": "Complete the questions to build your brief",
+      "estimate": "Complete the details and questions first"
+    },
+    "briefCard": {
+      "yourDirection": "Your design direction",
+      "alsoClose": "Also close: {{name}} {{percent}}"
+    },
+    "portfolio": {
+      "titleFor": "Projects that suit “{{name}}”",
+      "title": "Rina Design portfolio",
+      "more": "More examples",
+      "toEstimate": "Cost & time estimate",
+      "sampleNote": "Sample project",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "close": "Close",
+      "zoomHint": "Drag or scroll to see details",
+      "items": {
+        "niloufar": "Niloufar Residence",
+        "aseman": "Aseman Apartment",
+        "kouhsar": "Kouhsar Villa",
+        "madar": "Madar Café",
+        "kakh": "Sarv Mansion",
+        "golestan": "Golestan Villa",
+        "sayeh": "Sayeh House",
+        "ketab": "Ketab Apartment",
+        "arghavan": "Arghavan Building",
+        "baharestan": "Baharestan Building",
+        "mouj": "Mouj Complex",
+        "kooche": "Kooche Houses"
+      },
+      "backToBrief": "My brief"
+    },
+    "estimateCard": {
+      "approx": "Approximate estimate",
+      "millionRange": "{{min}} – {{max}} million toman",
+      "time": "Approximate time: {{min}}–{{max}} weeks",
+      "noTime": "Our experts will advise on timing",
+      "level": "{{tier}} level",
+      "register": "Request a consultation"
+    },
+    "form": {
+      "title": "Request a consultation",
+      "intro": "The Rina Design office will contact you with this brief.",
+      "name": "Full name",
+      "mobile": "Mobile number",
+      "mobilePlaceholder": "09121234567",
+      "email": "Email (optional)",
+      "bestTime": "Best time to call",
+      "times": {
+        "morning": "Morning",
+        "noon": "Noon",
+        "evening": "Evening",
+        "any": "Any time"
+      },
+      "notes": "Notes (optional)",
+      "consent": "I agree to send my details to Rina Design so they can contact me.",
+      "send": "Send",
+      "close": "Close",
+      "required": "required",
+      "errors": {
+        "name": "Please enter your name",
+        "mobile": "Mobile number is not valid (e.g. 09121234567)",
+        "email": "Email is not valid",
+        "consent": "Please tick the consent box to send",
+        "notes": "Notes can be at most 500 characters"
+      },
+      "doneTitle": "Your request has been registered",
+      "doneBody": "Thank you, {{name}}. The office will contact you soon.",
+      "offlineNote": "This trial version is not connected to the server yet, so the request was not sent to the office.",
+      "summary": {
+        "work": "Work",
+        "area": "Size",
+        "location": "Location",
+        "start": "Start",
+        "persona": "Design direction",
+        "estimate": "Estimate"
+      },
+      "tehranDistrict": "Tehran, district {{d}}"
+    },
+    "fps": "fps",
+    "questions": {
+      "idle": "To begin, choose “I have a design or renovation” at the welcome station",
+      "done": "Questionnaire complete ✓"
+    }
   }
 }
