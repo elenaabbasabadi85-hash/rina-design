@@ -4,12 +4,11 @@
 @theme inline {
   --font-fa: 'Vazirmatn', system-ui, sans-serif;
   --font-en: 'Manrope', system-ui, sans-serif;
-  --color-floor: var(--rd-floor);
-  --color-wall: var(--rd-wall);
-  --color-column: var(--rd-column);
   --color-accent: var(--rd-accent);
-  --color-accent-2: var(--rd-accent-2);
-  --color-glass: var(--rd-glass);
+  --color-accent-soft: var(--rd-accent-soft);
+  --color-ivory: var(--rd-ivory);
+  --color-panel: var(--rd-panel);
+  --color-panel-border: var(--rd-panel-border);
   --color-plaque: var(--rd-plaque);
   --color-ink: var(--rd-text);
   --color-ink-muted: var(--rd-text-muted);
@@ -17,18 +16,16 @@
 }
 
 :root {
-  /* Defaults = Kilimanjaro; overwritten at runtime by applyThemeToDocument() */
-  --rd-floor: #3d3d3d;
-  --rd-wall: #ebecee;
-  --rd-column: #ebecee;
-  --rd-accent: #c4e326;
-  --rd-accent-2: #f3eedc;
+  /* Defaults = warm theme; overwritten at runtime by applyThemeToDocument() */
+  --rd-accent: #c8a46a;
+  --rd-accent-soft: #e2c99a;
   --rd-ivory: #f3eedc;
-  --rd-glass: #ebecee;
-  --rd-plaque: #3d3d3d;
-  --rd-text: #3d3d3d;
-  --rd-text-muted: #8a8c8f;
-  --rd-page: #ebecee;
+  --rd-panel: rgba(38, 30, 24, 0.62);
+  --rd-panel-border: rgba(200, 164, 106, 0.55);
+  --rd-plaque: #2a221c;
+  --rd-text: #f3eedc;
+  --rd-text-muted: #bfb2a0;
+  --rd-page: #2a221c;
 }
 
 html,
