@@ -61,7 +61,7 @@ export const PERSONAS: Record<PersonaId, Persona> = {
       open_refuge: 2,
       natural_industrial: -8,
       curved_geometric: -2,
-      bright_dramatic: 0,
+      bright_dramatic: -3,
     },
     palette: 'warm_neutral',
     qualityHint: 'standard',
