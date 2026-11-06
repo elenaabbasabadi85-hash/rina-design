@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رینا دیزاین — فضای تعاملی</title>
+<style>
+@font-face{font-family:Vazirmatn;src:url(vazir-400.woff2) format('woff2');font-weight:400}
+@font-face{font-family:Vazirmatn;src:url(vazir-700.woff2) format('woff2');font-weight:700}
+:root{--acc:#C8A46A}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2a221c;overflow:hidden;font-family:Vazirmatn,Tahoma,sans-serif;color:#fff}
+#c{position:fixed;inset:0;display:block;touch-action:none;cursor:grab}
+#c.drag{cursor:grabbing}#c.hot{cursor:pointer}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#2a221c;z-index:20;transition:opacity .8s}
+#load b{font-weight:700;letter-spacing:.35em;font-family:Helvetica,Arial,sans-serif;font-size:18px}
+#bar{width:180px;height:3px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.glass{background:rgba(40,32,26,.58);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(200,164,106,.45)}
+nav{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:999px;z-index:5}
+nav button{font:inherit;font-size:13px;color:#fff;background:transparent;border:0;border-radius:999px;padding:8px 14px;cursor:pointer;opacity:.75}
+nav button.on{background:var(--acc);color:#1b1b1b;opacity:1;font-weight:700}
+nav button:hover{opacity:1}
+#brand{position:fixed;top:16px;right:20px;z-index:5;font-family:Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:.35em;font-size:13px;opacity:.85}
+#hint{position:fixed;top:16px;left:20px;z-index:5;font-size:12px;opacity:.7}
+#prev{position:fixed;top:56px;right:20px;z-index:6;display:none;font:inherit;font-size:13px;color:#fff;border-radius:999px;padding:8px 16px;cursor:pointer}
+#inp{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);display:none;gap:8px;z-index:6;width:min(560px,92vw);padding:6px;border-radius:999px}
+#inp input{flex:1;min-width:0;font:inherit;color:#fff;background:transparent;border:0;padding:8px 14px;outline:none}
+#inp button,.btn{font:inherit;border-radius:999px;padding:9px 18px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;cursor:pointer}
+#inp button.pri,.btn.pri{background:var(--acc);color:#1b1b1b;border-color:transparent;font-weight:700}
+#err{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);z-index:6;font-size:13px;color:#ffd7a8;display:none}
+#form{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10;background:rgba(10,8,6,.35)}
+#form .card{width:min(440px,92vw);max-height:92vh;overflow:auto;padding:24px;border-radius:22px}
+#form h3{margin:0 0 4px;font-size:20px}#form p{margin:0 0 14px;font-size:13px;opacity:.8;line-height:1.8}
+#form label{display:block;font-size:12px;opacity:.75;margin:8px 2px 4px}
+#form input,#form select,#form textarea{width:100%;font:inherit;color:#fff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 14px;outline:none}
+#form select option{color:#000}
+#form textarea{min-height:64px;resize:vertical}
+#form input:focus,#form select:focus,#form textarea:focus{border-color:var(--acc)}
+#form .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:12px 2px;opacity:.9}
+#form .chk input{width:auto;margin-top:5px}
+#form .row{display:flex;gap:8px;margin-top:10px}
+#form .row button{flex:1}
+#form .ferr{color:#ffd7a8;font-size:12px;min-height:18px;margin-top:6px}
+#form .brief{font-size:12.5px;line-height:1.9;background:rgba(255,255,255,.06);border-radius:12px;padding:10px 14px;margin:10px 0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load"><b>RINA DESIGN</b><div id="bar"><i></i></div><span style="font-size:13px;opacity:.7">در حال آماده‌سازی فضا…</span></div>
+<div id="brand">RINA DESIGN</div>
+<div id="hint">برای نگاه کردن به اطراف، بکشید</div>
+<button id="prev" class="glass">› قبلی</button>
+<nav id="nav" class="glass">
+  <button data-s="0" class="on">خوشامد</button>
+  <button data-s="1">مشخصات و پرسشنامه</button>
+  <button data-s="2">نتیجه و نمونه‌کارها</button>
+  <button data-s="3">برآورد و ثبت</button>
+  <button data-s="up">نگاه به سقف</button>
+</nav>
+<div id="inp" class="glass"><input id="tx"><button class="pri" id="tgo">ادامه</button><button id="tskip">رد کردن</button></div>
+<div id="err"></div>
+<div id="form"><div class="card glass" id="fcard"></div></div>
+
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const cvs = $('c');
+const R = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
+R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25)); R.setSize(innerWidth, innerHeight);
+R.outputColorSpace = THREE.SRGBColorSpace;
+const S = new THREE.Scene();
+const C = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.05, 100);
+C.rotation.order = 'YXZ'; C.position.set(0, 1.2, 0);
+
+// ---------------------------------------------------------------- panorama (Blender Cycles render)
+const mgr = new THREE.LoadingManager();
+mgr.onProgress = (u, a, b) => { $('bar').firstChild.style.width = (a / b * 100) + '%'; };
+new THREE.TextureLoader(mgr).load('pano.jpg', t => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy());
+  S.background = t; S.backgroundRotation.set(0, Math.PI / 2, 0);
+});
+
+// ---------------------------------------------------------------- glass panels
+const ACC = '#C8A46A';
+const FA = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const toEn = s => String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const money = n => FA(Math.round(n).toLocaleString('en-US')).replace(/,/g, '٬');
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+const T = (g, t, x, y, s, c, b) => { g.font = (b ? '700 ' : '400 ') + s + 'px Vazirmatn, Tahoma, sans-serif'; g.fillStyle = c; g.fillText(t, x, y); };
+function fit(g, t, x, y, s, c, b, maxW) { let k = s; g.font = (b ? '700 ' : '400 ') + k + 'px Vazirmatn, Tahoma, sans-serif'; while (g.measureText(t).width > maxW && k > 14) { k -= 2; g.font = (b ? '700 ' : '400 ') + k + 'px Vazirmatn, Tahoma, sans-serif'; } g.fillStyle = c; g.fillText(t, x, y); }
+function wrap(g, t, x, yMid, s, c, maxW) {
+  g.font = '700 ' + s + 'px Vazirmatn, Tahoma, sans-serif';
+  if (g.measureText(t).width <= maxW) { g.fillStyle = c; g.fillText(t, x, yMid + s * 0.35); return; }
+  const w = t.split(' '); let best = 1, bd = 1e9;
+  for (let i = 1; i < w.length; i++) { const d = Math.abs(g.measureText(w.slice(0, i).join(' ')).width - g.measureText(w.slice(i).join(' ')).width); if (d < bd) { bd = d; best = i; } }
+  const l1 = w.slice(0, best).join(' '), l2 = w.slice(best).join(' ');
+  let k = s; while (Math.max(g.measureText(l1).width, g.measureText(l2).width) > maxW && k > 16) { k -= 2; g.font = '700 ' + k + 'px Vazirmatn, Tahoma, sans-serif'; }
+  g.fillStyle = c; g.fillText(l1, x, yMid - k * 0.25); g.fillText(l2, x, yMid + k * 0.95);
+}
+const SC = 260;
+function panel(w, h, draw) {
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * SC); cv.height = Math.round(h * SC);
+  const g = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const paint = (hot, sel) => {
+    const W = cv.width, H = cv.height, p = 22;
+    g.clearRect(0, 0, W, H);
+    g.save(); rr(g, p, p, W - 2 * p, H - 2 * p, 30); g.shadowColor = ACC; g.shadowBlur = hot || sel ? 34 : 14;
+    g.fillStyle = sel ? 'rgba(70,54,36,0.78)' : 'rgba(38,30,24,0.62)'; g.fill(); g.restore();
+    const gr = g.createLinearGradient(0, p, 0, H * 0.55); gr.addColorStop(0, 'rgba(255,255,255,0.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    rr(g, p, p, W - 2 * p, H - 2 * p, 30); g.fillStyle = gr; g.fill();
+    g.lineWidth = hot || sel ? 6 : 3; g.strokeStyle = hot || sel ? ACC : 'rgba(200,164,106,0.8)'; g.stroke();
+    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    draw(g, W, H, hot, sel); tex.needsUpdate = true;
+  };
+  paint(false, false);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+  m.userData = { paint, sel: false };
+  return m;
+}
+function place(o, aDeg, r, y, off = 0) {
+  const a = aDeg * Math.PI / 180;
+  o.position.set(Math.sin(a) * r + Math.cos(a) * off, y, -Math.cos(a) * r + Math.sin(a) * off);
+  o.lookAt(0, y, 0); o.userData.base = o.position.clone(); o.userData.ph = Math.random() * 6; return o;
+}
+const pill = (g, t, cx, cy, w, fill) => { rr(g, cx - w / 2, cy - 36, w, 62, 31); if (fill) { g.fillStyle = ACC; g.fill(); T(g, t, cx, cy + 6, 30, '#1b1b1b', 1); } else { g.lineWidth = 3; g.strokeStyle = ACC; g.stroke(); T(g, t, cx, cy + 6, 30, '#fff'); } };
+
+const ART = {
+  mod: (g, x, y, w, h) => { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#E9ECEF'); gr.addColorStop(1, '#9AA3AD'); g.fillStyle = gr; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + w * .18, y + h * .62); g.lineTo(x + w * .82, y + h * .62); g.lineTo(x + w, y + h); g.fill(); [[14, 'rgba(200,164,106,.25)'], [5, ACC]].forEach(([lw, c]) => { g.strokeStyle = c; g.lineWidth = lw; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x + w * .08, y + h * (.12 + k * .06)); g.bezierCurveTo(x + w * .4, y + h * (.12 + k * .06), x + w * .5, y + h * (.2 + k * .06), x + w * .92, y + h * (.2 + k * .06)); g.stroke(); } }); g.fillStyle = '#F7F6F2'; g.beginPath(); g.moveTo(x + w * .25, y + h * .8); g.bezierCurveTo(x + w * .3, y + h * .6, x + w * .48, y + h * .6, x + w * .52, y + h * .7); g.bezierCurveTo(x + w * .6, y + h * .76, x + w * .7, y + h * .72, x + w * .78, y + h * .72); g.lineTo(x + w * .78, y + h * .82); g.lineTo(x + w * .25, y + h * .82); g.fill(); },
+  cls: (g, x, y, w, h) => { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#F4E9D8'); gr.addColorStop(1, '#C9A67C'); g.fillStyle = gr; g.fillRect(x, y, w, h); g.strokeStyle = '#8A5A2E'; g.lineWidth = 6; for (let k = 0; k < 3; k++) { const xx = x + w * .08 + k * w * .29; g.strokeRect(xx, y + h * .3, w * .24, h * .45); g.beginPath(); g.arc(xx + w * .12, y + h * .3, w * .12, Math.PI, 0); g.stroke(); } g.fillStyle = '#B8893E'; g.fillRect(x + w * .1, y + h * .84, w * .8, h * .04); },
+  min: (g, x, y, w, h) => { g.fillStyle = '#F3F3F1'; g.fillRect(x, y, w, h); g.fillStyle = '#D9D9D5'; g.fillRect(x, y + h * .72, w, h * .28); g.fillStyle = '#BDBDB7'; rr(g, x + w * .3, y + h * .6, w * .4, h * .12, 12); g.fill(); g.fillStyle = '#8FA37B'; g.beginPath(); g.ellipse(x + w * .8, y + h * .56, w * .04, h * .08, 0, 0, 7); g.fill(); },
+  lay: (g, x, y, w, h) => { g.fillStyle = '#6E5A4A'; g.fillRect(x, y, w, h); const cs = ['#C98B5E', '#E8C9A6', '#7FA0B8', '#D9B44A', '#A35C4A']; for (let r = 0; r < 3; r++)for (let c = 0; c < 5; c++) { g.fillStyle = cs[(r + c) % 5]; g.fillRect(x + w * (.06 + c * .18), y + h * (.08 + r * .17), w * .14, h * .12); } g.fillStyle = '#3E2E24'; g.fillRect(x, y + h * .62, w, h * .04); for (let k = 0; k < 9; k++) { g.fillStyle = cs[k % 5]; g.fillRect(x + w * (.05 + k * .1), y + h * .7, w * .07, h * .22); } },
+  nook: (g, x, y, w, h) => { g.fillStyle = '#2C2724'; g.fillRect(x, y, w, h); const rg = g.createRadialGradient(x + w * .5, y + h * .55, 10, x + w * .5, y + h * .55, w * .45); rg.addColorStop(0, '#F2C48A'); rg.addColorStop(1, 'rgba(242,196,138,0)'); g.fillStyle = rg; g.fillRect(x, y, w, h); g.strokeStyle = '#E8D5BC'; g.lineWidth = 8; g.beginPath(); g.moveTo(x + w * .22, y + h * .9); g.lineTo(x + w * .22, y + h * .45); g.arc(x + w * .5, y + h * .45, w * .28, Math.PI, 0); g.lineTo(x + w * .78, y + h * .9); g.stroke(); g.fillStyle = '#B5714A'; rr(g, x + w * .28, y + h * .68, w * .44, h * .16, 14); g.fill(); },
+  win: (g, x, y, w, h) => { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#8EC2EC'); gr.addColorStop(1, '#E8F2FA'); g.fillStyle = gr; g.fillRect(x, y, w, h); g.fillStyle = '#6E8FA8'; g.beginPath(); g.moveTo(x, y + h * .7); g.lineTo(x + w * .3, y + h * .42); g.lineTo(x + w * .55, y + h * .62); g.lineTo(x + w * .78, y + h * .38); g.lineTo(x + w, y + h * .66); g.lineTo(x + w, y + h); g.lineTo(x, y + h); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 7; g.strokeRect(x + w * .06, y + h * .06, w * .88, h * .82); g.beginPath(); g.moveTo(x + w * .5, y + h * .06); g.lineTo(x + w * .5, y + h * .88); g.stroke(); },
+  wood: (g, x, y, w, h) => { g.fillStyle = '#A9714A'; g.fillRect(x, y, w * .6, h); g.strokeStyle = '#7E4F31'; g.lineWidth = 3; for (let k = 0; k < 9; k++) { g.beginPath(); g.moveTo(x, y + h * k / 9); g.bezierCurveTo(x + w * .2, y + h * k / 9 + 18, x + w * .4, y + h * k / 9 - 14, x + w * .6, y + h * k / 9 + 8); g.stroke(); } g.fillStyle = '#8E9196'; g.fillRect(x + w * .6, y, w * .4, h); },
+  conc: (g, x, y, w, h) => { g.fillStyle = '#9A9C9F'; g.fillRect(x, y, w, h); for (let k = 0; k < 260; k++) { g.fillStyle = 'rgba(60,60,60,' + (Math.random() * .4) + ')'; g.fillRect(x + Math.random() * w, y + Math.random() * h, 3, 3); } g.fillStyle = 'rgba(180,220,240,.55)'; g.fillRect(x + w * .74, y + h * .1, w * .2, h * .8); },
+  marb: (g, x, y, w, h) => { g.fillStyle = '#F5F4F1'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(120,120,125,.55)'; g.lineWidth = 3; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(x, y + h * Math.random()); g.bezierCurveTo(x + w * .3, y + h * Math.random(), x + w * .7, y + h * Math.random(), x + w, y + h * Math.random()); g.stroke(); } g.fillStyle = '#C9A34A'; g.fillRect(x, y + h * .78, w, h * .05); },
+  fab: (g, x, y, w, h) => { g.fillStyle = '#D9C7B2'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(140,110,85,.35)'; g.lineWidth = 2; for (let k = 0; k < w; k += 12) { g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + k, y + h); g.stroke(); } for (let k = 0; k < h; k += 12) { g.beginPath(); g.moveTo(x, y + k); g.lineTo(x + w, y + k); g.stroke(); } },
+  sun: (g, x, y, w, h) => { g.fillStyle = '#CFE6F7'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,236,170,.75)'; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + w * (.1 + k * .18), y); g.lineTo(x + w * (.18 + k * .18), y); g.lineTo(x + w * (.4 + k * .18), y + h); g.lineTo(x + w * (.28 + k * .18), y + h); g.fill(); } },
+  glow: (g, x, y, w, h) => { g.fillStyle = '#2A211C'; g.fillRect(x, y, w, h); const rg = g.createRadialGradient(x + w * .5, y + h * .45, 8, x + w * .5, y + h * .45, w * .5); rg.addColorStop(0, '#FFC98A'); rg.addColorStop(1, 'rgba(255,201,138,0)'); g.fillStyle = rg; g.fillRect(x, y, w, h); },
+  spot: (g, x, y, w, h) => { g.fillStyle = '#151519'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(x + w * .46, y); g.lineTo(x + w * .54, y); g.lineTo(x + w * .78, y + h * .85); g.lineTo(x + w * .22, y + h * .85); g.fill(); },
+  party: (g, x, y, w, h) => { g.fillStyle = '#3A2E3E'; g.fillRect(x, y, w, h); g.fillStyle = '#C9A34A'; g.beginPath(); g.ellipse(x + w * .5, y + h * .6, w * .22, h * .1, 0, 0, 7); g.fill(); g.fillStyle = '#F2E6D8'; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28; g.beginPath(); g.arc(x + w * .5 + Math.cos(a) * w * .32, y + h * .55 + Math.sin(a) * h * .2, w * .045, 0, 7); g.fill(); } },
+  family: (g, x, y, w, h) => { g.fillStyle = '#E9DCCB'; g.fillRect(x, y, w, h); g.fillStyle = '#9C6B4E'; rr(g, x + w * .15, y + h * .55, w * .7, h * .25, 18); g.fill(); g.fillStyle = '#4A3A30';[.32, .5, .68].forEach(p => { g.beginPath(); g.arc(x + w * p, y + h * .45, w * .06, 0, 7); g.fill(); }); },
+  desk: (g, x, y, w, h) => { g.fillStyle = '#DDE3E8'; g.fillRect(x, y, w, h); g.fillStyle = '#5C6670'; g.fillRect(x + w * .12, y + h * .62, w * .76, h * .05); g.fillRect(x + w * .38, y + h * .3, w * .3, h * .22); g.fillStyle = '#9FB6C8'; g.fillRect(x + w * .4, y + h * .32, w * .26, h * .18); },
+  sw: (g, x, y, w, h, sw) => { sw.forEach((c, i) => { g.fillStyle = c; g.fillRect(x + i * w / sw.length, y, w / sw.length + 1, h); }); }
+};
+ART.trav = (g, x, y, w, h) => { g.fillStyle = '#D9C7AE'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(150,120,90,.45)'; g.lineWidth = 3; for (let k = 0; k < 9; k++) { g.beginPath(); g.moveTo(x, y + h * k / 9); g.bezierCurveTo(x + w * .3, y + h * k / 9 + 8, x + w * .6, y + h * k / 9 - 6, x + w, y + h * k / 9 + 4); g.stroke(); } };
+ART.brick = (g, x, y, w, h) => { g.fillStyle = '#E6D8C8'; g.fillRect(x, y, w, h); for (let r = 0; r < 10; r++)for (let c = -1; c < 7; c++) { g.fillStyle = ['#A6553A', '#B5644A', '#9A4A33'][(r + c + 3) % 3]; g.fillRect(x + c * w / 6 + (r % 2) * w / 12 + 3, y + r * h / 10 + 3, w / 6 - 6, h / 10 - 6); } };
+ART.panel = (g, x, y, w, h) => { g.fillStyle = '#8E9196'; g.fillRect(x, y, w, h); g.strokeStyle = '#6E7176'; g.lineWidth = 5; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + w * k / 4, y); g.lineTo(x + w * k / 4, y + h); g.stroke(); } g.beginPath(); g.moveTo(x, y + h / 2); g.lineTo(x + w, y + h / 2); g.stroke(); };
+ART.param = (g, x, y, w, h) => { g.fillStyle = '#EDE6DA'; g.fillRect(x, y, w, h); g.strokeStyle = '#8A6A45'; g.lineWidth = 6; for (let k = 0; k < 10; k++) { g.beginPath(); g.moveTo(x + w * k / 10, y + h); g.bezierCurveTo(x + w * k / 10 + 30, y + h * .6, x + w * k / 10 - 30, y + h * .3, x + w * k / 10 + 10, y); g.stroke(); } };
+
+// ---------------------------------------------------------------- PRD 2.2 content
+const O = (l, extra = {}) => ({ l, ...extra });
+const PAL = { warm: ['#F3EEE6', '#D9CBB8', '#A68A6D', '#4A3F35'], mono: ['#F5F5F3', '#BEBEBC', '#6E6E6C', '#1E1E1E'], earth: ['#E7DFD0', '#A3AE8A', '#C26B4A', '#5B4636'], jewel: ['#0F4C3A', '#1B2A49', '#8C2F39', '#C9A34A'] };
+const PALQ = [O('خنثی گرم', { sw: PAL.warm, s: { warm: 1, jap: 1 } }), O('مونوکروم معاصر', { sw: PAL.mono, s: { min: 1, ind: 1 } }), O('خاکی طبیعی', { sw: PAL.earth, s: { org: 2 } }), O('جواهری عمیق', { sw: PAL.jewel, s: { neo: 1 } })];
+const JOB = [O('طراحی داخلی', { k: 'in' }), O('بازسازی داخلی', { k: 'in', reno: 1 }), O('طراحی نما', { k: 'fa' }), O('بازسازی نما', { k: 'fa', reno: 1 }), O('طراحی کامل ساختمان', { k: 'full' })];
+function propertySteps() {
+  const j = A.job != null ? JOB[A.job] : null, fac = j && j.k === 'fa';
+  const st = [
+    { id: 'job', sec: 'مشخصات ملک', t: 'چه کاری برایتان انجام دهیم؟', type: 'choice', o: JOB },
+    { id: 'ptype', sec: 'مشخصات ملک', t: 'نوع ملک', type: 'choice', o: [O('زمین خالی'), O('آپارتمان'), O('ویلا'), O('کل ساختمان'), O('تجاری'), O('دفتر یا مطب')] },
+  ];
+  if (j && j.k === 'in') st.push({ id: 'scope', sec: 'مشخصات ملک', t: 'کدام فضا؟', type: 'choice', o: [O('کل واحد'), O('پذیرایی و نشیمن'), O('آشپزخانه'), O('اتاق خواب'), O('سرویس و حمام')] });
+  st.push(fac ? { id: 'area', sec: 'مشخصات ملک', t: 'ساختمان چند طبقه است؟', type: 'number', ph: 'تعداد طبقات، مثلاً ۴', min: 1, max: 40 }
+              : { id: 'area', sec: 'مشخصات ملک', t: A.ptype === 0 ? 'متراژ زمین چقدر است؟' : 'متراژ مفید چقدر است؟', type: 'number', ph: 'متر مربع، مثلاً ۱۲۰', min: 10, max: 5000 });
+  st.push({ id: 'city', sec: 'مشخصات ملک', t: 'ملک کجاست؟', type: 'choice', o: [O('تهران'), O('شهرستان')] });
+  st.push(A.city === 1 ? { id: 'region', sec: 'مشخصات ملک', t: 'استان و شهر', type: 'text', ph: 'مثلاً: البرز، کرج' }
+                       : { id: 'region', sec: 'مشخصات ملک', t: 'کدام منطقه تهران؟', type: 'number', ph: 'شماره منطقه، ۱ تا ۲۲', min: 1, max: 22 });
+  st.push(fac ? { id: 'cond', sec: 'مشخصات ملک', t: 'وضعیت نما', type: 'choice', o: [O('نمای خام'), O('نمای موجود، نیازمند بازسازی')] }
+              : { id: 'cond', sec: 'مشخصات ملک', t: 'وضعیت بنا', type: 'choice', o: [O('نوساز و خام'), O('ساخته‌شده، نیازمند بازسازی'), O('قدیمی')] });
+  st.push({ id: 'start', sec: 'مشخصات ملک', t: 'چه زمانی می‌خواهید شروع کنید؟', type: 'choice', o: [O('فوری، تا ۱ ماه'), O('۱ تا ۳ ماه'), O('۳ تا ۶ ماه'), O('فعلاً فقط بررسی می‌کنم')] });
+  return st;
+}
+function questionSteps() {
+  const fac = A.job != null && JOB[A.job].k === 'fa';
+  const biz = A.ptype === 4 || A.ptype === 5, raw = A.cond === 0;
+  const s1 = 'زندگی و نیازهای شما', s2 = 'سلیقه و حس فضا';
+  if (fac) return [
+    { id: 'q1', sec: s1, t: 'هدف از کار روی نما چیست؟', type: 'choice', o: [O('بازسازی ظاهر و هویت', { s: { warm: 1 } }), O('نور و ارتباط با بیرون', { s: { min: 1 } }), O('کاهش فرسودگی و نگهداری', { s: { ind: 1 } }), O('ارزش افزوده برای فروش یا اجاره', { s: { neo: 1 } })] },
+    { id: 'q2', sec: s1, t: 'ضوابط شهرداری یا نمای محله را می‌دانید؟', type: 'choice', o: [O('بله، می‌دانم'), O('نمی‌دانم، بررسی شود'), O('خیر')] },
+    { id: 'q3', sec: s2, t: 'کدام سبک نما را می‌پسندید؟', type: 'choice', art: 1, o: [O('مدرن', { a: 'mod', s: { warm: 3 } }), O('نئوکلاسیک', { a: 'cls', s: { neo: 3 } }), O('مینیمال', { a: 'min', s: { min: 3 } }), O('پارامتریک', { a: 'param', s: { ind: 2, org: 1 } })] },
+    { id: 'q4', sec: s2, t: 'حس نما در محله؟ (دو واژه)', type: 'multi', max: 2, o: [O('آرام', { s: { min: 1 } }), O('باشکوه', { s: { neo: 2 } }), O('جسور', { s: { ind: 2 } }), O('هماهنگ', { s: { jap: 1 } }), O('خاص', { s: { org: 1, ind: 1 } }), O('گرم', { s: { warm: 2 } })] },
+    { id: 'q5', sec: s2, t: 'حضور نما در خیابان', type: 'choice', o: [O('چشمگیر و متمایز', { s: { ind: 1, neo: 1 } }), O('هماهنگ و آرام با محله', { s: { min: 1, jap: 1 } })] },
+    { id: 'q6', sec: s2, t: 'کدام متریال؟', type: 'choice', art: 1, o: [O('سنگ تراورتن', { a: 'trav', s: { warm: 2, neo: 1 } }), O('آجر', { a: 'brick', s: { org: 2, warm: 1 } }), O('کامپوزیت و سیمان‌برد', { a: 'panel', s: { ind: 2, min: 1 } }), O('شیشه و فلز', { a: 'win', s: { min: 2 } })] },
+    { id: 'q7', sec: s2, t: 'پالت رنگ', type: 'choice', art: 1, o: PALQ },
+    { id: 'q8', sec: s2, t: 'اولویت اصلی شما؟', type: 'choice', o: [O('هزینه', { s: { min: 1 } }), O('دوام و نگهداری', { s: { ind: 1 } }), O('زیبایی و ارزش افزوده', { s: { neo: 1, warm: 1 } })] },
+    { id: 'free', sec: 'اختیاری', t: 'چه چیزی باید حتماً حفظ شود یا نباشد؟', type: 'text', ph: 'هر چه به ذهنتان می‌رسد…', optional: 1 }];
+  return [
+    { id: 'q1', sec: s1, t: biz ? 'مخاطب اصلی این فضا کیست؟' : 'چه کسانی از این فضا استفاده می‌کنند؟', type: 'choice', o: biz ? [O('مشتری عمومی'), O('مراجعه‌کننده تخصصی'), O('کارکنان'), O('ترکیبی')] : [O('تنها یا زوج'), O('خانواده با فرزند', { s: { warm: 1 } }), O('چندنسلی', { s: { warm: 1 } }), O('محل کار یا مراجعه‌کننده', { s: { min: 1 } })] },
+    { id: 'q2', sec: s1, t: biz ? 'فضا چه تجربه‌ای باید بسازد؟' : 'بیشتر چه کاری در این فضا انجام می‌دهید؟', type: 'choice', o: biz ? [O('اعتماد و حرفه‌ای بودن', { s: { min: 1 } }), O('گرما و صمیمیت', { s: { warm: 1 } }), O('تجمل و تمایز', { s: { neo: 1 } }), O('انرژی و هیجان', { s: { ind: 1 } })] : [O('پذیرایی و مهمانی', { s: { neo: 1 } }), O('کار و تمرکز', { s: { min: 1 } }), O('آرامش خانوادگی', { s: { jap: 1 } }), O('ترکیبی از همه')] },
+    { id: 'q3', sec: s1, t: raw ? 'مهم‌ترین دغدغه شما در طراحی چیست؟' : 'اگر فقط یک مشکل را بشود حل کرد، کدام؟', type: 'choice', o: [O(raw ? 'فضای ذخیره‌سازی کافی' : 'کمبود فضای ذخیره‌سازی', { need: 'ذخیره‌سازی' }), O(raw ? 'نور و دید خوب' : 'نور و دید ضعیف', { need: 'نور و دید' }), O(raw ? 'چیدمان و رفت‌وآمد درست' : 'چیدمان ناکارآمد', { need: 'چیدمان و گردش' }), O(raw ? 'هویت و ظاهر خاص' : 'ظاهر قدیمی و بی‌هویت', { need: 'هویت فضا' })] },
+    { id: 'q4', sec: s2, t: 'کدام سبک را بیشتر دوست دارید؟', type: 'choice', art: 1, o: [O('مینیمال معاصر', { a: 'min', s: { min: 3 } }), O('نئوکلاسیک', { a: 'cls', s: { neo: 3 } }), O('جپندی', { a: 'wood', s: { jap: 3 } }), O('صنعتی مدرن', { a: 'conc', s: { ind: 3 } })] },
+    { id: 'q5', sec: s2, t: 'حال‌وهوای فضا (دو واژه انتخاب کنید)', type: 'multi', max: 2, o: [O('آرام', { s: { min: 1, jap: 1 } }), O('صمیمی', { s: { warm: 2 } }), O('رسمی', { s: { neo: 1 } }), O('هنری', { s: { ind: 1, warm: 1 } }), O('لوکس', { s: { neo: 2 } }), O('پرانرژی', { s: { ind: 1, org: 1 } })] },
+    { id: 'q6', sec: s2, t: 'کدام متریال را دوست دارید؟', type: 'choice', art: 1, o: [O('چوب گردو و تراورتن', { a: 'wood', s: { warm: 3 } }), O('بتن اکسپوز و فلز مشکی', { a: 'conc', s: { ind: 3 } }), O('مرمر سفید و برنج', { a: 'marb', s: { neo: 3 } }), O('کتان و بافت طبیعی', { a: 'fab', s: { jap: 2, org: 2 } })] },
+    { id: 'q7', sec: s2, t: 'کدام پالت رنگ؟', type: 'choice', art: 1, o: PALQ },
+    { id: 'q8', sec: s2, t: 'اولویت اصلی شما؟', type: 'choice', o: [O('کارایی و نظم', { s: { min: 1 } }), O('زیبایی و تأثیر', { s: { neo: 1, warm: 1 } }), O('آرامش', { s: { jap: 1, org: 1 } }), O('دوام و نگهداری آسان', { s: { ind: 1 } })] },
+    { id: 'free', sec: 'اختیاری', t: 'چیزی هست که حتماً بماند یا حتماً نباشد؟', type: 'text', ph: 'فضای ایدئالتان را آزادانه بگویید…', optional: 1 }];
+}
+const PER = {
+  min: { n: 'مینیمال معاصر', sub: 'سکوتی که نفس می‌کشد', pal: 'mono', mat: ['گچ', 'شیشه', 'چوب روشن'], tier: 1 },
+  jap: { n: 'جپندی', sub: 'آرامش شرقی، گرمای شمالی', pal: 'warm', mat: ['چوب بلوط', 'کتان', 'سرامیک دست‌ساز'], tier: 1 },
+  neo: { n: 'نئوکلاسیک لوکس', sub: 'اصالت با زبان امروز', pal: 'jewel', mat: ['مرمر', 'برنج', 'مخمل'], tier: 2 },
+  warm: { n: 'معاصر گرم', sub: 'مدرن، اما صمیمی', pal: 'warm', mat: ['چوب گردو', 'تراورتن', 'پارچه'], tier: 1 },
+  ind: { n: 'صنعتی مدرن', sub: 'خام، صادق، جسور', pal: 'mono', mat: ['بتن اکسپوز', 'فلز مشکی', 'آجر'], tier: 1 },
+  org: { n: 'ارگانیک و طبیعت‌گرا', sub: 'خانه‌ای که با طبیعت زندگی می‌کند', pal: 'earth', mat: ['سنگ', 'چوب طبیعی', 'گیاه'], tier: 1 }
+};
+const FOCUS = { 'ذخیره‌سازی': 'کمدهای توکار و استفاده از فضاهای مرده', 'نور و دید': 'بازشوهای بزرگ‌تر، سطوح روشن و نورپردازی لایه‌ای', 'چیدمان و گردش': 'بازطراحی پلان و مسیرهای رفت‌وآمد', 'هویت فضا': 'یک عنصر شاخص و متریال‌های امضادار' };
+
+// ---------------------------------------------------------------- state & flow
+const A = {};           // answers by step id
+let steps = [], si = 0, phase = 'welcome', PR = null, tier = null;
+function rebuildSteps() { steps = [...propertySteps(), ...questionSteps()]; }
+function persona() {
+  const sc = { min: 0, jap: 0, neo: 0, warm: 0, ind: 0, org: 0 };
+  steps.forEach(st => { const v = A[st.id]; if (v == null || !st.o) return; (Array.isArray(v) ? v : [v]).forEach(i => { const s = st.o[i].s || {}; for (const k in s) sc[k] += s[k]; }); });
+  const t = A.free || '', chips = [];
+  const kw = [[/گیاه|طبیعت|سبز|باغ/, 'org', 'به طبیعت و گیاه علاقه دارید'], [/چوب/, 'warm', 'چوب برایتان مهم است'], [/روشن|نور|پنجره/, 'min', 'فضای روشن و پرنور می‌خواهید'], [/لوکس|مجلل|شیک/, 'neo', 'فضای شیک و لوکس می‌خواهید'], [/آرام|ساکت|دنج/, 'jap', 'آرامش برایتان اولویت است']];
+  kw.forEach(([re, k, msg]) => { const m = t.match(re); if (m) { sc[k] += 2; chips.push('«' + m[0] + '» ← ' + msg); } });
+  const key = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
+  const palAns = steps.find(s => s.id === 'q7'); const ps = A.q7 != null ? palAns.o[A.q7].sw : PAL[PER[key].pal];
+  const q3 = steps.find(s => s.id === 'q3'); const need = q3 && A.q3 != null ? q3.o[A.q3].need : null;
+  return { key, ...PER[key], sw: ps, need, chips };
+}
+
+// sample rates (toman) — shown with the "demo rates" label, as the PRD requires
+const RATES = { in: [[3.5e6, 5e6], [6e6, 8.5e6], [11e6, 16e6]], inReno: [[9e6, 13e6], [15e6, 22e6], [28e6, 42e6]], fa: [[1.6e8, 2.6e8], [3.2e8, 4.8e8], [6.5e8, 9.5e8]], full: [[2.2e7, 2.8e7], [3e7, 3.8e7], [4.5e7, 6e7]] };
+function estimate() {
+  const j = JOB[A.job], q = +A.area || 0;
+  const r = j.k === 'in' ? (j.reno ? RATES.inReno : RATES.in) : j.k === 'fa' ? RATES.fa : RATES.full;
+  const reg = A.city === 1 ? 0.85 : (+A.region <= 3 ? 1.3 : +A.region <= 6 ? 1.15 : 1.0);
+  const [lo, hi] = r[tier].map(v => v * q * reg);
+  let wk;
+  if (j.k === 'fa') wk = q <= 3 ? [4, 7] : q <= 6 ? [7, 11] : [10, 16];
+  else if (j.k === 'full') wk = [40, 70];
+  else wk = q <= 60 ? [3, 5] : q <= 120 ? [6, 10] : q <= 250 ? [10, 16] : [16, 24];
+  return { lo, hi, wk, unit: j.k === 'fa' ? 'طبقه' : 'متر مربع', reg };
+}
+
+// ---------------------------------------------------------------- stations
+const STATION_YAW = [0, 90, 180, 270];
+const groups = [0, 1, 2, 3].map(() => { const g = new THREE.Group(); S.add(g); return g; });
+let clickables = [];
+function clear(i) { const g = groups[i]; while (g.children.length) { const o = g.children.pop(); o.geometry.dispose(); o.material.map.dispose(); o.material.dispose(); } }
+function addTo(i, o, click) { groups[i].add(o); if (click) o.userData.click = click; return o; }
+function refresh() { clickables = groups.flatMap(g => g.children.filter(o => o.userData.click)); }
+
+function buildWelcome() {
+  clear(0);
+  addTo(0, place(panel(3.1, 1.4, (g, W, H) => {
+    T(g, 'رینا دیزاین', W / 2, H * 0.3, 88, '#fff', 1);
+    T(g, 'هر فضا داستانی دارد؛', W / 2, H * 0.48, 40, '#EFE7DC');
+    T(g, 'بیایید داستان فضای شما را با هم کشف کنیم.', W / 2, H * 0.61, 36, '#EFE7DC');
+    T(g, 'چطور می‌توانم کمکتان کنم؟', W / 2, H * 0.8, 38, ACC, 1);
+  }), 0, 4.4, 1.3));
+  addTo(0, place(panel(1.7, 0.48, (g, W, H) => pill(g, 'طراحی یا بازسازی دارم', W / 2, H / 2 + 4, W * 0.84, true)), 0, 4.35, 0.42, 0.95), () => { phase = 'steps'; si = 0; rebuildSteps(); renderStep(); go(1); });
+  addTo(0, place(panel(1.5, 0.48, (g, W, H) => pill(g, 'نمونه‌کارها', W / 2, H / 2 + 4, W * 0.8, false)), 0, 4.35, 0.42, -0.95), () => go(2));
+  refresh();
+}
+
+function showInput(st) {
+  const box = $('inp'); box.style.display = st ? 'flex' : 'none'; $('err').style.display = 'none';
+  if (!st) return;
+  $('tx').placeholder = st.ph || ''; $('tx').value = A[st.id] != null ? FA(A[st.id]) : '';
+  $('tx').inputMode = st.type === 'number' ? 'numeric' : 'text';
+  $('tskip').style.display = st.optional ? '' : 'none';
+  setTimeout(() => $('tx').focus(), 50);
+}
+function renderStep() {
+  clear(1);
+  const st = steps[si], qIdx = steps.findIndex(s => s.id === 'q1'), inQ = si >= qIdx;
+  const label = inQ ? (st.id === 'free' ? 'سؤال پایانی (اختیاری)' : 'سؤال ' + FA(si - qIdx + 1) + ' از ۸') : 'قدم ' + FA(si + 1) + ' از ' + FA(qIdx);
+  addTo(1, place(panel(3.3, 0.8, (g, W, H) => { T(g, st.sec + '   •   ' + label, W / 2, H * 0.38, 28, ACC, 1); fit(g, st.t, W / 2, H * 0.76, 40, '#fff', 1, W - 90); }), 90, 4.3, 2.55));
+  // progress: property steps (small) + 8 lights
+  addTo(1, place(panel(2.2, 0.24, (g, W, H) => {
+    const n = steps.length; for (let i = 0; i < n; i++) { const x = W * 0.06 + i * (W * 0.88) / (n - 1); g.beginPath(); g.arc(W - x, H / 2, i === si ? 11 : i >= qIdx ? 8 : 5, 0, 7); g.fillStyle = i < si ? ACC : i === si ? '#fff' : 'rgba(255,255,255,.3)'; g.fill(); }
+  }), 90, 4.3, 0.22));
+  $('prev').style.display = si > 0 ? 'block' : 'none';
+  if (st.type === 'number' || st.type === 'text') {
+    addTo(1, place(panel(2.8, 1.05, (g, W, H) => {
+      const v = A[st.id];
+      T(g, st.type === 'number' ? 'عدد را در کادر پایین وارد کنید' : 'در کادر پایین بنویسید', W / 2, H * 0.32, 30, '#E5DCCF');
+      fit(g, v != null && v !== '' ? (st.type === 'number' ? FA(v) : '«' + v + '»') : '…', W / 2, H * 0.72, 54, v ? '#fff' : 'rgba(255,255,255,.45)', 1, W - 80);
+    }), 90, 4.3, 1.4));
+    showInput(st); refresh(); return;
+  }
+  showInput(null);
+  const n = st.o.length, art = !!st.art;
+  const cw = art ? (n === 4 ? 0.86 : 1.0) : (n <= 2 ? 1.4 : n === 3 ? 1.1 : n === 4 ? 0.92 : n === 5 ? 0.8 : 0.7);
+  const ch = art ? 1.25 : 0.74, gap = 0.07, tot = n * cw + (n - 1) * gap;
+  const sel = new Set([].concat(A[st.id] ?? []));
+  st.o.forEach((o, k) => {
+    const card = panel(cw, ch, (g, W, H, hot, s) => {
+      if (art) { g.save(); rr(g, 42, 42, W - 84, H * 0.66, 18); g.clip(); ART[o.a || 'sw'](g, 42, 42, W - 84, H * 0.66, o.sw); g.restore(); fit(g, o.l, W / 2, H * 0.88, 32, hot || s ? ACC : '#fff', 1, W - 60); }
+      else wrap(g, o.l, W / 2, H * 0.5, 36, hot || s ? ACC : '#fff', W - 56);
+    });
+    card.userData.sel = sel.has(k); card.userData.paint(false, card.userData.sel);
+    addTo(1, place(card, 90, 4.3, art ? 1.35 : 1.45, tot / 2 - cw / 2 - k * (cw + gap)), () => choose(k, card));
+  });
+  if (st.type === 'multi') addTo(1, place(panel(1.3, 0.42, (g, W, H) => pill(g, 'ادامه', W / 2, H / 2 + 4, W * 0.8, true)), 90, 4.25, 0.68), () => { if ((A[st.id] || []).length) next(); });
+  refresh();
+}
+function choose(k, card) {
+  const st = steps[si];
+  if (st.type === 'multi') {
+    let v = A[st.id] || []; v = v.includes(k) ? v.filter(x => x !== k) : [...v, k].slice(-st.max); A[st.id] = v;
+    renderStep(); return;
+  }
+  A[st.id] = k; card.userData.sel = true; card.userData.paint(false, true);
+  setTimeout(next, 280);
+}
+function next() {
+  const prevJob = A.job, prevCity = A.city;
+  rebuildSteps();
+  if (si < steps.length - 1) { si++; renderStep(); } else finish();
+}
+$('prev').onclick = () => { if (si > 0) { si--; rebuildSteps(); renderStep(); } };
+function submitInput(skip) {
+  const st = steps[si]; let v = skip ? '' : $('tx').value.trim();
+  if (st.type === 'number' && !skip) {
+    const n = +toEn(v); if (!Number.isFinite(n) || n < st.min || n > st.max) { $('err').textContent = 'لطفاً عددی بین ' + FA(st.min) + ' و ' + FA(st.max) + ' وارد کنید'; $('err').style.display = 'block'; return; }
+    v = n;
+  }
+  if (!v && !st.optional && !skip) { $('err').textContent = 'این قدم لازم است'; $('err').style.display = 'block'; return; }
+  A[st.id] = v; next();
+}
+$('tgo').onclick = () => submitInput(false);
+$('tskip').onclick = () => submitInput(true);
+$('tx').addEventListener('keydown', e => { if (e.key === 'Enter') submitInput(false); });
+$('tx').addEventListener('input', () => { const st = steps[si]; if (st && st.type !== 'choice') { A[st.id] = st.type === 'number' ? toEn($('tx').value) : $('tx').value; const p = groups[1].children[2]; if (p) { const keep = $('tx').value; renderStep(); $('tx').value = keep; } } });
+
+function finish() {
+  showInput(null); $('prev').style.display = 'none'; clear(1);
+  PR = persona(); tier = PR.tier; phase = 'result';
+  addTo(1, place(panel(2.6, 0.9, (g, W, H) => { T(g, 'بریف شما آماده شد', W / 2, H * 0.45, 46, '#fff', 1); T(g, 'نتیجه در سمت راست شماست', W / 2, H * 0.78, 30, ACC); }), 90, 4.3, 1.6));
+  addTo(1, place(panel(1.5, 0.44, (g, W, H) => pill(g, 'دیدن نتیجه', W / 2, H / 2 + 4, W * 0.8, true)), 90, 4.25, 0.85), () => go(2));
+  refresh(); buildResult(); buildEstimate(); setTimeout(() => go(2), 900);
+}
+function buildResult() {
+  clear(2);
+  if (PR) {
+    addTo(2, place(panel(2.2, 2.5, (g, W, H) => {
+      T(g, 'شخصیت فضای شما', W / 2, H * 0.1, 28, ACC, 1);
+      fit(g, PR.n, W / 2, H * 0.22, 60, '#fff', 1, W - 70); T(g, PR.sub, W / 2, H * 0.3, 30, '#EFE7DC');
+      PR.sw.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(W / 2 + (i - (PR.sw.length - 1) / 2) * 78, H * 0.4, 28, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.stroke(); });
+      T(g, 'متریال پیشنهادی', W / 2, H * 0.51, 26, ACC); T(g, PR.mat.join('  •  '), W / 2, H * 0.57, 30, '#fff');
+      if (PR.need) { T(g, 'نیاز اصلی: ' + PR.need, W / 2, H * 0.67, 28, '#fff', 1); fit(g, 'تمرکز طراحی: ' + FOCUS[PR.need], W / 2, H * 0.73, 24, '#E5DCCF', 0, W - 60); }
+      PR.chips.slice(0, 2).forEach((c, i) => fit(g, c, W / 2, H * (0.83 + i * 0.06), 23, '#E5DCCF', 0, W - 60));
+      if (!PR.chips.length) T(g, 'برای کمک به طراحی؛ نه تحلیل روان‌شناختی', W / 2, H * 0.88, 20, 'rgba(255,255,255,.55)');
+    }), 180, 4.3, 1.45, -1.55));
+  }
+  const names = ['اقامتگاه نیلوفر', 'آپارتمان آسمان', 'ویلا کوهسار', 'کافه مدار'], arts = ['wood', 'min', 'win', 'nook'];
+  const ox = PR ? 0.75 : 0;
+  addTo(2, place(panel(2.9, 0.48, (g, W, H) => T(g, PR ? 'نمونه‌کارهای متناسب با «' + PR.n + '»' : 'نمونه‌کارهای رینا دیزاین', W / 2, H * 0.64, 32, '#fff', 1)), 180, 4.3, 2.75, ox));
+  [[-0.72, 2.0], [0.72, 2.0], [-0.72, 0.92], [0.72, 0.92]].forEach(([x, y], i) => {
+    addTo(2, place(panel(1.38, 0.98, (g, W, H, hot) => {
+      g.save(); rr(g, 40, 40, W - 80, H * 0.66, 18); g.clip(); ART[arts[i]](g, 40, 40, W - 80, H * 0.66);
+      if (PR) { g.fillStyle = PR.sw[i % PR.sw.length]; g.globalAlpha = 0.22; g.fillRect(40, 40, W - 80, H * 0.66); g.globalAlpha = 1; } g.restore();
+      T(g, names[i], W / 2, H * 0.88, 32, hot ? ACC : '#fff', 1);
+    }), 180, 4.3, y, x + ox));
+  });
+  if (PR) addTo(2, place(panel(1.6, 0.42, (g, W, H) => pill(g, 'برآورد هزینه و زمان', W / 2, H / 2 + 4, W * 0.84, true)), 180, 4.25, 0.18, ox), () => go(3));
+  refresh();
+}
+function buildEstimate() {
+  clear(3);
+  if (!PR) {
+    addTo(3, place(panel(2.6, 1.0, (g, W, H) => { T(g, 'برآورد هزینه و زمان', W / 2, H * 0.42, 44, '#fff', 1); T(g, 'اول مشخصات ملک و پرسشنامه را کامل کنید', W / 2, H * 0.74, 28, ACC); }), 270, 4.3, 1.6));
+    refresh(); return;
+  }
+  const e = estimate(), j = JOB[A.job];
+  addTo(3, place(panel(2.9, 2.05, (g, W, H) => {
+    T(g, 'برآورد تقریبی', W / 2, H * 0.14, 56, '#fff', 1);
+    fit(g, j.l + '  •  ' + FA(A.area) + ' ' + e.unit + '  •  سطح ' + ['اقتصادی', 'استاندارد', 'لوکس'][tier], W / 2, H * 0.26, 30, '#EFE7DC', 0, W - 80);
+    g.fillStyle = 'rgba(255,255,255,0.08)'; rr(g, W * 0.1, H * 0.33, W * 0.8, H * 0.2, 22); g.fill();
+    fit(g, money(e.lo / 1e6) + ' تا ' + money(e.hi / 1e6) + ' میلیون تومان', W / 2, H * 0.46, 44, ACC, 1, W * 0.76);
+    T(g, 'زمان تقریبی: ' + FA(e.wk[0]) + ' تا ' + FA(e.wk[1]) + ' هفته', W / 2, H * 0.64, 34, '#fff');
+    T(g, 'برآورد تقریبی است و قیمت نهایی پس از بازدید مشخص می‌شود', W / 2, H * 0.76, 22, '#D8CFC2');
+    T(g, 'نسخه نمایشی: نرخ‌ها نمونه‌اند', W / 2, H * 0.86, 24, ACC, 1);
+  }), 270, 4.3, 1.75));
+  ['اقتصادی', 'استاندارد', 'لوکس'].forEach((t, i) => {
+    addTo(3, place(panel(0.9, 0.38, (g, W, H, hot) => pill(g, t + (i === PR.tier ? ' ★' : ''), W / 2, H / 2 + 4, W * 0.84, i === tier)), 270, 4.28, 0.5, -(i - 1) * 0.95), () => { tier = i; buildEstimate(); });
+  });
+  addTo(3, place(panel(1.6, 0.44, (g, W, H) => pill(g, 'ثبت درخواست مشاوره', W / 2, H / 2 + 4, W * 0.86, true)), 270, 4.25, 0.0), openForm);
+  refresh();
+}
+
+// ---------------------------------------------------------------- form (FR-7)
+function briefHtml() {
+  const lab = id => { const st = steps.find(s => s.id === id); if (!st || A[id] == null || A[id] === '') return null; if (!st.o) return FA(A[id]); return [].concat(A[id]).map(i => st.o[i].l).join('، '); };
+  const e = estimate();
+  return [['نوع کار', lab('job')], ['نوع ملک', lab('ptype')], ['فضا', lab('scope')], [JOB[A.job].k === 'fa' ? 'طبقات' : 'متراژ', lab('area')], ['موقعیت', (A.city === 1 ? '' : 'تهران، منطقه ') + lab('region')], ['وضعیت', lab('cond')], ['زمان شروع', lab('start')], ['شخصیت فضا', PR.n], ['نیاز اصلی', PR.need], ['برآورد', money(e.lo / 1e6) + ' تا ' + money(e.hi / 1e6) + ' میلیون تومان']]
+    .filter(([, v]) => v).map(([k, v]) => '<b>' + k + ':</b> ' + String(v).replace(/</g, '&lt;')).join('<br>');
+}
+function openForm() {
+  $('fcard').innerHTML = `<h3>ثبت درخواست مشاوره</h3><p>مدیر دفتر رینا دیزاین با این بریف با شما تماس می‌گیرد.</p>
+  <div class="brief">${briefHtml()}</div>
+  <label>نام و نام خانوادگی *</label><input id="fn" autocomplete="name">
+  <label>شماره موبایل *</label><input id="fp" inputmode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" dir="ltr" style="text-align:right">
+  <label>ایمیل (اختیاری)</label><input id="fe" inputmode="email" dir="ltr" style="text-align:right">
+  <label>بهترین زمان تماس</label><select id="ft"><option>صبح</option><option>ظهر</option><option>عصر</option><option>فرقی نمی‌کند</option></select>
+  <label>توضیحات (اختیاری)</label><textarea id="fd"></textarea>
+  <label class="chk"><input type="checkbox" id="fc"> <span>موافقم اطلاعاتم برای تماس به دفتر رینا دیزاین ارسال شود.</span></label>
+  <div class="ferr" id="ferr"></div>
+  <div class="row"><button class="btn pri" id="fsend">ارسال</button><button class="btn" id="fclose">بستن</button></div>`;
+  $('form').style.display = 'flex';
+  $('fclose').onclick = () => $('form').style.display = 'none';
+  $('fsend').onclick = () => {
+    const name = $('fn').value.trim(), mob = toEn($('fp').value).replace(/[\s-]/g, '');
+    if (name.length < 2) return $('ferr').textContent = 'لطفاً نامتان را وارد کنید';
+    if (!/^(\+98|0098|0)?9\d{9}$/.test(mob)) return $('ferr').textContent = 'شماره موبایل معتبر نیست (مثلاً ۰۹۱۲۱۲۳۴۵۶۷)';
+    if ($('fe').value && !/^\S+@\S+\.\S+$/.test($('fe').value)) return $('ferr').textContent = 'ایمیل معتبر نیست';
+    if (!$('fc').checked) return $('ferr').textContent = 'برای ارسال، تیک رضایت لازم است';
+    $('fcard').innerHTML = `<h3>درخواست شما ثبت شد ✓</h3><p>${name.replace(/</g, '&lt;')} عزیز، ممنون از وقتی که گذاشتید. مدیر دفتر به‌زودی با شما تماس می‌گیرد.</p><p style="font-size:12px;opacity:.6">این صفحه نسخه‌ی نمایشی است؛ ارسال ایمیل واقعی به مدیر در پروژه‌ی اصلی انجام می‌شود.</p><div class="row"><button class="btn pri" id="fok">بستن</button></div>`;
+    $('fok').onclick = () => $('form').style.display = 'none';
+  };
+}
+
+// ---------------------------------------------------------------- camera & input
+let yawT = 0, yaw = 0, pitchT = 0.02, pitch = 0.02, dragY = 0, dragP = 0, mx = 0, my = 0;
+function go(s) {
+  if (s === 'up') pitchT = pitchT > 0.5 ? 0.02 : 1.0;
+  else {
+    pitchT = 0.02; let t = -STATION_YAW[s] * Math.PI / 180; while (t - yawT > Math.PI) t -= 2 * Math.PI; while (t - yawT < -Math.PI) t += 2 * Math.PI; yawT = t;
+    if (s === 1 && phase === 'welcome') { phase = 'steps'; si = 0; rebuildSteps(); renderStep(); }
+    const st = steps[si]; showInput(s === 1 && phase === 'steps' && st && st.type !== 'choice' && st.type !== 'multi' ? st : null);
+    $('prev').style.display = s === 1 && phase === 'steps' && si > 0 ? 'block' : 'none';
+  }
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', s === 'up' ? b.dataset.s === 'up' && pitchT > 0.5 : b.dataset.s === String(s)));
+}
+$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.s === 'up' ? 'up' : +b.dataset.s); });
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null, hot = null;
+cvs.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, dy: dragY, dp: dragP }; cvs.setPointerCapture(e.pointerId); });
+cvs.addEventListener('pointermove', e => {
+  mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5;
+  if (down) { const dx = e.clientX - down.x, dyy = e.clientY - down.y; if (Math.hypot(dx, dyy) > 6) cvs.classList.add('drag'); dragY = down.dy + dx * 0.004; dragP = Math.max(-0.5, Math.min(0.9, down.dp + dyy * 0.004)); return; }
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, C);
+  const h = ray.intersectObjects(clickables)[0]; const o = h ? h.object : null;
+  if (o !== hot) { if (hot && hot.parent) hot.userData.paint(false, hot.userData.sel); hot = o; if (hot) hot.userData.paint(true, hot.userData.sel); }
+  cvs.classList.toggle('hot', !!hot);
+});
+cvs.addEventListener('pointerup', e => {
+  const moved = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6; down = null; cvs.classList.remove('drag');
+  if (moved) return;
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, C);
+  const h = ray.intersectObjects(clickables)[0]; if (h) { hot = null; h.object.userData.click(); }
+});
+addEventListener('pointerleave', () => { mx = 0; my = 0; });
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let t = 0, last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  yaw += (yawT - yaw) * Math.min(1, dt * 2.6); pitch += (pitchT - pitch) * Math.min(1, dt * 2.6);
+  if (!down) { dragY *= 1 - Math.min(1, dt * 0.8); dragP *= 1 - Math.min(1, dt * 0.8); }
+  C.rotation.set(pitch + dragP - my * 0.08, yaw + dragY - mx * 0.16, 0);
+  if (!reduce) groups.forEach(g => g.children.forEach(o => { o.position.y = o.userData.base.y + Math.sin(t * 1.1 + o.userData.ph) * 0.015; }));
+  R.render(S, C); requestAnimationFrame(loop);
+}
+addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); C.aspect = innerWidth / innerHeight; C.updateProjectionMatrix(); });
+window.__rina = { A, go, cl: (g) => clickables.filter(o => o.parent === groups[g]), state: () => ({ phase, si, steps: steps.map(s => s.id), PR, tier }) };
+Promise.all([document.fonts.load('400 40px Vazirmatn'), document.fonts.load('700 40px Vazirmatn')]).catch(() => { }).finally(() => {
+  buildWelcome(); buildResult(); buildEstimate(); requestAnimationFrame(loop);
+  const done = () => { $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 900); };
+  if (S.background) done(); else mgr.onLoad = done;
+});
+</script>
+</body>
+</html>
