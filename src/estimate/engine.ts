@@ -32,6 +32,7 @@ export interface DurationBand {
   to: number | null;
   minWeeks: number;
   maxWeeks: number;
+  isSample: boolean;
 }
 
 export interface RateTable {
@@ -58,6 +59,7 @@ export type EstimateResult =
       cost: { min: number; max: number };
       /** null when the office has no duration band for this case */
       weeks: { min: number; max: number } | null;
+      /** True if the rate or the duration band used is a sample → show the "demo rates" label */
       isSample: boolean;
     }
   | { status: 'unavailable'; reason: 'no_rate' | 'invalid_quantity' | 'no_zone' };
@@ -96,7 +98,7 @@ export function estimate(input: EstimateInput, table: RateTable): EstimateResult
     coefficient,
     cost: { min: roundTo(quantity * rate.min * coefficient), max: roundTo(quantity * rate.max * coefficient) },
     weeks: band ? { min: band.minWeeks, max: band.maxWeeks } : null,
-    isSample: rate.isSample,
+    isSample: rate.isSample || (band?.isSample ?? false),
   };
 }
 

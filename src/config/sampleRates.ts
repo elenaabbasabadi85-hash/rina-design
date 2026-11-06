@@ -18,7 +18,7 @@ const tiers = (
 ];
 
 const bands = (workType: DurationBand['workType'], rows: [number, number | null, number, number][]): DurationBand[] =>
-  rows.map(([from, to, minWeeks, maxWeeks]) => ({ workType, from, to, minWeeks, maxWeeks }));
+  rows.map(([from, to, minWeeks, maxWeeks]) => ({ workType, from, to, minWeeks, maxWeeks, isSample: true }));
 
 export const SAMPLE_RATE_TABLE: RateTable = {
   rates: [
@@ -35,12 +35,13 @@ export const SAMPLE_RATE_TABLE: RateTable = {
     tehran_16_22: 1.0,
     province: 0.85,
   },
-  // bands follow the worksheet; week numbers from the demo
+  // Bands follow the worksheet; all week numbers are SAMPLES (is_sample=true).
+  // Interior/facade weeks come from the demo; full-building bands were split from the demo's single 40–70.
   durations: [
     ...bands('interior_design', [[0, 80, 3, 5], [80, 150, 6, 10], [150, 300, 10, 16], [300, null, 16, 24]]),
     ...bands('interior_renovation', [[0, 80, 3, 5], [80, 150, 6, 10], [150, 300, 10, 16], [300, null, 16, 24]]),
     ...bands('facade_design', [[1, 3, 4, 7], [3, 6, 7, 11], [6, null, 10, 16]]),
     ...bands('facade_renovation', [[1, 3, 4, 7], [3, 6, 7, 11], [6, null, 10, 16]]),
-    ...bands('full_building', [[0, 300, 40, 70], [300, 800, 40, 70], [800, null, 40, 70]]),
+    ...bands('full_building', [[0, 300, 30, 50], [300, 800, 40, 70], [800, null, 60, 100]]),
   ],
 };

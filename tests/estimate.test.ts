@@ -28,7 +28,8 @@ describe('estimate: quantity × [min, max] × zone', () => {
     ['facade design, luxury, 6 floors (band 6+)', { workType: 'facade_design', quantity: 6, zone: 'tehran_9_15', tier: 'luxury' }, [3900e6, 5700e6], [10, 16]],
     ['facade renovation, economy, 3 floors province', { workType: 'facade_renovation', quantity: 3, zone: 'province', tier: 'economy' }, [408e6, 663e6], [7, 11]],
     ['full building, std, 300 m² land, district 1', { workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' }, [11700e6, 14820e6], [40, 70]],
-    ['full building, economy, 1000 m², district 15', { workType: 'full_building', quantity: 1000, zone: 'tehran_9_15', tier: 'economy' }, [22000e6, 28000e6], [40, 70]],
+    ['full building, economy, 1000 m², district 15 (band 800+)', { workType: 'full_building', quantity: 1000, zone: 'tehran_9_15', tier: 'economy' }, [22000e6, 28000e6], [60, 100]],
+    ['full building, luxury, 240 m², province (band < 300)', { workType: 'full_building', quantity: 240, zone: 'province', tier: 'luxury' }, [9180e6, 12240e6], [30, 50]],
     ['decimal area 85.5 m² rounds to whole million', { workType: 'interior_design', quantity: 85.5, zone: 'tehran_9_15', tier: 'standard' }, [513e6, 727e6], [6, 10]],
   ];
 
@@ -72,8 +73,28 @@ describe('estimate never guesses', () => {
     const r = ok({ workType: 'interior_design', quantity: 100, zone: 'tehran_1_3', tier: 'standard' }, { ...T, durations: [] });
     expect(r.weeks).toBeNull();
   });
-  it('a real (non-sample) rate is reported as such', () => {
+  it('every sample duration band is flagged as a sample', () => {
+    expect(T.durations.length).toBeGreaterThan(0);
+    for (const b of T.durations) expect(b.isSample).toBe(true);
+  });
+  it('full building has three distinct duration bands that grow with land area', () => {
+    const fb = T.durations.filter((b) => b.workType === 'full_building');
+    expect(fb.map((b) => [b.minWeeks, b.maxWeeks])).toEqual([
+      [30, 50],
+      [40, 70],
+      [60, 100],
+    ]);
+  });
+  it('real rate + sample duration → still labelled as sample', () => {
     const table: RateTable = { ...T, rates: T.rates.map((r) => ({ ...r, isSample: false })) };
+    expect(ok({ workType: 'interior_design', quantity: 100, zone: 'tehran_1_3', tier: 'standard' }, table).isSample).toBe(true);
+  });
+  it('real rate + real duration → not a sample', () => {
+    const table: RateTable = {
+      ...T,
+      rates: T.rates.map((r) => ({ ...r, isSample: false })),
+      durations: T.durations.map((b) => ({ ...b, isSample: false })),
+    };
     expect(ok({ workType: 'interior_design', quantity: 100, zone: 'tehran_1_3', tier: 'standard' }, table).isSample).toBe(false);
   });
 });
