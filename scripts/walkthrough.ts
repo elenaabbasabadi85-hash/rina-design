@@ -1,0 +1,203 @@
+/**
+ * Plays one scenario through the real 3D UI (canvas clicks, typing, form) and saves screenshots.
+ * Usage: npm run walk -- [baseUrl] [scenarioIndex]
+ *   baseUrl defaults to http://localhost:4173 (npm run preview)
+ * Uses system Edge (Playwright's Chromium download is geo-blocked here) with SwiftShader WebGL.
+ */
+import { chromium, type Page } from 'playwright';
+import { mkdirSync, readFileSync } from 'node:fs';
+
+type Answers = Record<string, unknown>;
+type CountersValue = { counts: Record<string, number>; toggles: Record<string, boolean> };
+type LocationValue = { kind: 'tehran'; district: number } | { kind: 'province'; province: string; city: string };
+type PointsValue = Record<string, number>;
+type FlowState = { stage: string; answers: Answers; step: number; tier?: string };
+
+const [base = 'http://localhost:4173', idx = '0'] = process.argv.slice(2);
+const scenarios = JSON.parse(readFileSync('tests/scenarios.json', 'utf8')) as { name: string; answers: Answers; expect: { persona: string } }[];
+const sc = scenarios[Number(idx)]!;
+const OUT = `screenshots/walk-s${Number(idx) + 1}`;
+mkdirSync(OUT, { recursive: true });
+
+const fa = (n: number) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+type Pt = { x: number; y: number } | null;
+
+const browser = await chromium.launch({ channel: 'msedge', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+const page = await context.newPage();
+const errors: string[] = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+const state = () => page.evaluate(() => {
+  const s = (globalThis as any).__rina.flow.getState();
+  return { stage: s.stage, answers: s.answers, step: s.step, tier: s.tier };
+}) as Promise<Pick<FlowState, 'stage' | 'answers' | 'step' | 'tier'>>;
+
+async function screenOf(label: string, u = 0.5, v = 0.5): Promise<Pt> {
+  return page.evaluate(([l, uu, vv]) => (globalThis as any).__rina.screenOf(l, uu, vv), [label, u, v] as const);
+}
+
+/** Click a point on a 3D panel (re-projects after moving the mouse, in case the camera moved). */
+async function click(label: string, u = 0.5, v = 0.5) {
+  let p: Pt = null;
+  for (let i = 0; i < 3; i++) {
+    p = await screenOf(label, u, v);
+    if (!p) throw new Error(`panel not found: ${label}`);
+    if (p.x < 0 || p.y < 0 || p.x > 1440 || p.y > 900) throw new Error(`panel off-screen: ${label}`);
+    await page.mouse.move(p.x, p.y);
+    await sleep(80);
+  }
+  await page.mouse.click(p!.x, p!.y);
+  await sleep(120);
+}
+
+const shotTaken = new Set<string>();
+async function shot(name: string) {
+  await sleep(400);
+  await page.screenshot({ path: `${OUT}/${name}.png` });
+  console.log(`  📸 ${name}`);
+}
+
+console.log(`▶ ${sc.name}`);
+await page.goto(`${base}/?debug#space`, { waitUntil: 'networkidle' });
+await page.waitForFunction(() => (globalThis as any).__rina?.screenOf && (globalThis as any).__rina.ui.getState().panoReady && (globalThis as any).__rina.ui.getState().fontsReady, null, { timeout: 30000 });
+await page.evaluate(() => sessionStorage.clear());
+await sleep(1500);
+await shot('01-welcome');
+
+await click('start');
+await sleep(1500);
+
+for (let guard = 0; guard < 60; guard++) {
+  const s = await state();
+  if (s.stage !== 'questions') break;
+  const q = (await page.evaluate(() => (globalThis as any).__rina.current())) as { id: string; type: string; optional?: boolean };
+  const want = sc.answers[q.id];
+  if (!shotTaken.has(q.type)) {
+    shotTaken.add(q.type);
+    await shot(`q-${q.type}-${q.id}`);
+  }
+  switch (q.type) {
+    case 'single':
+      await click(`option:${want as string}`);
+      break;
+    case 'pair':
+      await click(`pair:${want as string}`);
+      break;
+    case 'palette':
+      await click(`palette:${want as string}`);
+      break;
+    case 'multi':
+      for (const o of want as string[]) await click(`option:${o}`);
+      await click('continue');
+      break;
+    case 'number':
+    case 'text':
+      if (want === undefined) {
+        await page.getByRole('button', { name: /رد کردن|Skip/ }).click();
+      } else {
+        const box = page.getByLabel(/پاسخ شما|Your answer/);
+        await box.fill(typeof want === 'number' ? fa(want) : String(want));
+        await box.press('Enter');
+      }
+      break;
+    case 'location': {
+      const loc = want as LocationValue;
+      await click(`option:${loc.kind}`);
+      await sleep(300);
+      if (loc.kind === 'tehran') {
+        await shot('q-location-districts');
+        const W = 3.0 * 260, H = 1.25 * 260, cellW = (W - 80) / 11;
+        const i = loc.district - 1, r = Math.floor(i / 11), c = i % 11;
+        const x = W - 40 - (c + 1) * cellW + 4, y = H * 0.36 + r * H * 0.3;
+        await click('districts', (x + (cellW - 8) / 2) / W, (y + H * 0.12) / H);
+      } else {
+        await page.getByLabel(/استان|Province/).fill(loc.province);
+        await page.getByLabel(/شهر|City/).fill(loc.city);
+        await page.getByLabel(/شهر|City/).press('Enter');
+      }
+      break;
+    }
+    case 'counters': {
+      const v = want as CountersValue;
+      const H = 1.42 * 260, W = 2.5 * 260;
+      const counters = ['adults', 'teens', 'children', 'seniors'];
+      for (const [i, c] of counters.entries()) {
+        const target = v.counts[c] ?? 0;
+        const start = c === 'adults' ? 1 : 0;
+        const cy = H * 0.14 + i * H * 0.15;
+        const [x, n] = target >= start ? [210, target - start] : [90, start - target];
+        for (let k = 0; k < n; k++) await click('counters', x / W, cy / H);
+      }
+      for (const [i, tg] of ['pet', 'accessibility'].entries()) {
+        if (v.toggles[tg]) await click('counters', (W * (0.72 - i * 0.44)) / W, 0.8);
+      }
+      await shot('q-counters-filled');
+      await click('continue');
+      break;
+    }
+    case 'points': {
+      const v = want as PointsValue;
+      const H = 1.42 * 260, W = 2.5 * 260;
+      const items = Object.keys(v);
+      for (const [i, it] of items.entries()) {
+        const cy = H * 0.15 + i * H * 0.17;
+        for (let k = 0; k < (v[it] ?? 0); k++) await click('points', 250 / W, cy / H);
+      }
+      await shot('q-points-filled');
+      await click('continue');
+      break;
+    }
+  }
+  await sleep(700);
+  const after = await state();
+  if (after.stage === 'questions' && after.step === s.step && JSON.stringify(after.answers[q.id]) !== JSON.stringify(want) && want !== undefined) {
+    throw new Error(`question ${q.id} (${q.type}) did not accept ${JSON.stringify(want)}; stored ${JSON.stringify(after.answers[q.id])}`);
+  }
+}
+
+const s = await state();
+console.log(`  stage: ${s.stage}`);
+if (s.stage !== 'brief') throw new Error(`expected brief, got ${s.stage}`);
+await sleep(1500);
+await shot('10-brief');
+
+await click('see-portfolio');
+await sleep(1600);
+await shot('10b-portfolio');
+await click('frame:0');
+await sleep(1500);
+await shot('11-zoom');
+await page.keyboard.press('Escape');
+await sleep(1200);
+
+await click('back-to-brief');
+await sleep(1600);
+await click('to-estimate');
+await sleep(1800);
+await shot('12-estimate');
+await click('tier:luxury');
+await sleep(300);
+if ((await state()).tier !== 'luxury') throw new Error('tier click not applied');
+await shot('13-estimate-luxury');
+
+await click('register');
+await sleep(500);
+await shot('14-form');
+await page.getByLabel(/نام و نام خانوادگی|Full name/).fill('الینا آزمایشی');
+await page.getByLabel(/شماره موبایل|Mobile number/).fill('۰۹۱۲۱۲۳۴۵۶۷');
+await page.getByRole('checkbox').check();
+await page.getByRole('button', { name: /^ارسال$|^Send$/ }).click();
+await sleep(400);
+await shot('15-done');
+const end = await state();
+console.log(`  final stage: ${end.stage}`);
+
+await browser.close();
+if (errors.length) {
+  console.log('page errors:\n' + errors.join('\n'));
+  process.exitCode = 1;
+}
+if (end.stage !== 'done') process.exitCode = 1;
