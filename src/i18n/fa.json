@@ -12,5 +12,67 @@
   "common": {
     "close": "بستن",
     "language": "زبان"
+  },
+  "personas": {
+    "contemporary_minimal": {
+      "name": "مینیمال معاصر",
+      "subtitle": "سکوتی که نفس می‌کشد",
+      "materials": [
+        "گچ",
+        "شیشه",
+        "چوب روشن"
+      ]
+    },
+    "japandi": {
+      "name": "جپندی",
+      "subtitle": "آرامش شرقی، گرمای شمالی",
+      "materials": [
+        "چوب بلوط",
+        "کتان",
+        "سرامیک دست‌ساز"
+      ]
+    },
+    "neoclassical_luxury": {
+      "name": "نئوکلاسیک لوکس",
+      "subtitle": "اصالت با زبان امروز",
+      "materials": [
+        "مرمر",
+        "برنج",
+        "مخمل"
+      ]
+    },
+    "warm_contemporary": {
+      "name": "معاصر گرم",
+      "subtitle": "مدرن، اما صمیمی",
+      "materials": [
+        "چوب گردو",
+        "تراورتن",
+        "پارچه"
+      ]
+    },
+    "modern_industrial": {
+      "name": "صنعتی مدرن",
+      "subtitle": "خام، صادق، جسور",
+      "materials": [
+        "بتن اکسپوز",
+        "فلز مشکی",
+        "آجر"
+      ]
+    },
+    "organic_natural": {
+      "name": "ارگانیک و طبیعت‌گرا",
+      "subtitle": "خانه‌ای که با طبیعت زندگی می‌کند",
+      "materials": [
+        "سنگ",
+        "چوب طبیعی",
+        "گیاه"
+      ]
+    }
+  },
+  "palettes": {
+    "warm_neutral": "خنثی گرم",
+    "contemporary_mono": "مونوکروم معاصر",
+    "natural_earth": "خاکی طبیعی",
+    "deep_jewel": "جواهری عمیق"
   }
 }

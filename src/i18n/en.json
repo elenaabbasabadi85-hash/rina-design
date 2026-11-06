@@ -12,5 +12,67 @@
   "common": {
     "close": "Close",
     "language": "Language"
+  },
+  "personas": {
+    "contemporary_minimal": {
+      "name": "Contemporary Minimal",
+      "subtitle": "A silence that breathes",
+      "materials": [
+        "Plaster",
+        "Glass",
+        "Light wood"
+      ]
+    },
+    "japandi": {
+      "name": "Japandi",
+      "subtitle": "Eastern calm, Nordic warmth",
+      "materials": [
+        "Oak",
+        "Linen",
+        "Handmade ceramics"
+      ]
+    },
+    "neoclassical_luxury": {
+      "name": "Neoclassical Luxury",
+      "subtitle": "Heritage in today’s language",
+      "materials": [
+        "Marble",
+        "Brass",
+        "Velvet"
+      ]
+    },
+    "warm_contemporary": {
+      "name": "Warm Contemporary",
+      "subtitle": "Modern, yet intimate",
+      "materials": [
+        "Walnut",
+        "Travertine",
+        "Fabric"
+      ]
+    },
+    "modern_industrial": {
+      "name": "Modern Industrial",
+      "subtitle": "Raw, honest, bold",
+      "materials": [
+        "Exposed concrete",
+        "Black metal",
+        "Brick"
+      ]
+    },
+    "organic_natural": {
+      "name": "Organic & Natural",
+      "subtitle": "A home that lives with nature",
+      "materials": [
+        "Stone",
+        "Natural wood",
+        "Plants"
+      ]
+    }
+  },
+  "palettes": {
+    "warm_neutral": "Warm Neutral",
+    "contemporary_mono": "Contemporary Monochrome",
+    "natural_earth": "Natural Earth",
+    "deep_jewel": "Deep Jewel"
   }
 }
