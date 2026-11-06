@@ -1,0 +1,207 @@
+[
+  {
+    "name": "S01 family apartment, warm & cosy, serious cooking — warm contemporary",
+    "answers": {
+      "A1": "interior_design", "A2": "apartment", "A3": ["whole_unit"], "A4": 120,
+      "A5": { "kind": "tehran", "district": 2 }, "A6": "built", "A6AGE": "10to25", "A8": "1to3", "A9": "family",
+      "B1": { "counts": { "adults": 2, "children": 1 }, "toggles": {} },
+      "B2": ["cooking", "hosting"], "B3": "semi_open", "B4": "storage", "B5": "few",
+      "C1": "right", "C2": "right", "C3": "both", "C4": "left", "C5": "right", "C6": "right", "C7": "left", "C8": "warm_neutral",
+      "D1": { "efficiency": 3, "aesthetics": 3, "wellbeing": 2, "durability": 2 }
+    },
+    "expect": {
+      "persona": "warm_contemporary", "tier": "standard",
+      "estimate": { "min": 936000000, "max": 1326000000, "weeks": [6, 10] },
+      "lines": ["need_storage", "cooking_semi_open", "children", "hosting", "keep_few"],
+      "flags": ["child_safety"]
+    }
+  },
+  {
+    "name": "S02 renovation, bright, cool, minimal, working from home — contemporary minimal",
+    "answers": {
+      "A1": "interior_renovation", "A2": "apartment", "A3": ["living", "kitchen"], "A4": 80,
+      "A5": { "kind": "tehran", "district": 5 }, "A6": "built", "A6AGE": "lt10", "A7": "no", "A8": "urgent", "A9": "self",
+      "B1": { "counts": { "adults": 2 }, "toggles": {} },
+      "B2": ["wfh"], "B3": "open", "B4": "daylight", "B5": "none",
+      "C1": "right", "C2": "left", "C3": "right", "C4": "right", "C5": "both", "C6": "left", "C7": "right", "C8": "contemporary_mono",
+      "D1": { "efficiency": 5, "aesthetics": 2, "wellbeing": 2, "durability": 1 }
+    },
+    "expect": {
+      "persona": "contemporary_minimal", "tier": "standard",
+      "estimate": { "min": 1380000000, "max": 2024000000, "weeks": [6, 10] },
+      "lines": ["need_daylight", "wfh", "layout_open", "space_kitchen", "space_living"],
+      "flags": []
+    }
+  },
+  {
+    "name": "S03 new villa, classic & layered, aesthetics first — neoclassical luxury",
+    "answers": {
+      "A1": "interior_design", "A2": "villa", "A3": ["whole_unit"], "A4": 350,
+      "A5": { "kind": "tehran", "district": 1 }, "A6": "new_raw", "A8": "3to6", "A9": "family",
+      "B1": { "counts": { "adults": 2, "seniors": 1 }, "toggles": {} },
+      "B2": ["hosting"], "B3": "closed", "B4": "identity", "B5": "most",
+      "C1": "left", "C2": "right", "C3": "left", "C4": "both", "C5": "both", "C6": "right", "C7": "left", "C8": "deep_jewel",
+      "D1": { "efficiency": 2, "aesthetics": 5, "wellbeing": 2, "durability": 1 }
+    },
+    "expect": {
+      "persona": "neoclassical_luxury", "tier": "luxury",
+      "estimate": { "min": 5005000000, "max": 7280000000, "weeks": [16, 24] },
+      "lines": ["need_identity", "seniors", "hosting", "layout_closed", "keep_most"],
+      "flags": []
+    }
+  },
+  {
+    "name": "S04 commercial space, raw & bold, own brand — modern industrial",
+    "answers": {
+      "A1": "interior_design", "A2": "commercial", "A3": ["whole_unit"], "A4": 200,
+      "A5": { "kind": "tehran", "district": 12 }, "A6": "built", "A6AGE": "10to25", "A8": "1to3", "A9": "partner",
+      "B1C": "general_public", "B1CN": 60, "B2C": "energy", "B3C": "has_brand", "B4": "identity",
+      "C1": "right", "C2": "left", "C3": "both", "C4": "right", "C5": "left", "C6": "left", "C7": "left", "C8": "contemporary_mono",
+      "D1": { "efficiency": 2, "aesthetics": 4, "wellbeing": 1, "durability": 3 }
+    },
+    "expect": {
+      "persona": "modern_industrial", "tier": "luxury",
+      "estimate": { "min": 2200000000, "max": 3200000000, "weeks": [10, 16] },
+      "lines": ["need_identity", "exp_energy", "brand_has", "high_capacity", "space_whole"],
+      "flags": []
+    }
+  },
+  {
+    "name": "S05 villa outside Tehran, nature, light, pet — organic & natural",
+    "answers": {
+      "A1": "interior_design", "A2": "villa", "A3": ["living", "entrance"], "A4": 150,
+      "A5": { "kind": "province", "province": "مازندران", "city": "رامسر" }, "A6": "built", "A6AGE": "lt10", "A8": "exploring", "A9": "self",
+      "B1": { "counts": { "adults": 2 }, "toggles": { "pet": true } },
+      "B2": ["reading_calm", "exercise"], "B3": "open", "B4": "daylight", "B5": "none",
+      "C1": "both", "C2": "right", "C3": "right", "C4": "right", "C5": "right", "C6": "right", "C7": "right", "C8": "natural_earth",
+      "D1": { "efficiency": 2, "aesthetics": 1, "wellbeing": 6, "durability": 1 }
+    },
+    "expect": {
+      "persona": "organic_natural", "tier": "standard",
+      "estimate": { "min": 765000000, "max": 1084000000, "weeks": [10, 16] },
+      "lines": ["need_daylight", "layout_open", "pet", "reading_calm", "exercise"],
+      "flags": []
+    }
+  },
+  {
+    "name": "S06 old flat, occupied during works, kids, quiet — japandi + office flags",
+    "answers": {
+      "A1": "interior_renovation", "A2": "apartment", "A3": ["bedroom", "bathroom"], "A4": 70,
+      "A5": { "kind": "tehran", "district": 18 }, "A6": "old", "A6AGE": "gt25", "A7": "yes", "A8": "1to3", "A9": "family",
+      "B1": { "counts": { "adults": 2, "children": 2 }, "toggles": {} },
+      "B2": ["reading_calm"], "B4": "privacy_noise", "B5": "few", "B5N": "کتابخانه‌ی چوبی پدربزرگ",
+      "C1": "right", "C2": "right", "C3": "right", "C4": "both", "C5": "right", "C6": "both", "C7": "right", "C8": "warm_neutral",
+      "D1": { "efficiency": 2, "aesthetics": 0, "wellbeing": 4, "durability": 4 }
+    },
+    "expect": {
+      "persona": "japandi", "tier": "standard",
+      "estimate": { "min": 1050000000, "max": 1540000000, "weeks": [3, 5] },
+      "lines": ["need_privacy_noise", "old_building", "children", "occupied", "reading_calm"],
+      "flags": ["inspect_utilities", "child_safety", "phased_execution"]
+    }
+  },
+  {
+    "name": "S07 new facade, 5 floors, rules unknown, calm modern — contemporary minimal, luxury",
+    "answers": {
+      "A1": "facade_design", "A2": "whole_building", "A4F": 5, "A4W": 12,
+      "A5": { "kind": "tehran", "district": 3 }, "A6": "new_raw", "A8": "3to6", "A9": "partner",
+      "B1F": "identity", "B2F": "check", "B3F": "south", "B4F": "commercial",
+      "CF1": "right", "CF2": "right", "CF3": "left", "CF4": "left", "CF5": "left", "CF6": "contemporary_mono",
+      "D1F": { "durability": 3, "aesthetics": 5, "maintenance": 1, "cost": 1 }
+    },
+    "expect": {
+      "persona": "contemporary_minimal", "tier": "luxury",
+      "estimate": { "min": 4225000000, "max": 6175000000, "weeks": [7, 11] },
+      "lines": ["goal_identity", "regulations_check", "orient_south_west", "ground_commercial"],
+      "flags": ["check_regulations"]
+    }
+  },
+  {
+    "name": "S08 old facade renovation, cost first, classic taste — neoclassical but economy",
+    "answers": {
+      "A1": "facade_renovation", "A2": "apartment", "A4F": 2,
+      "A5": { "kind": "province", "province": "اصفهان", "city": "اصفهان" }, "A6": "old", "A6AGE": "gt25", "A7": "yes", "A8": "urgent", "A9": "family",
+      "B1F": "reduce_wear", "B2F": "known", "B3F": "north", "B4F": "parking",
+      "CF1": "left", "CF2": "left", "CF3": "right", "CF4": "right", "CF5": "right", "CF6": "deep_jewel",
+      "D1F": { "durability": 3, "aesthetics": 1, "maintenance": 1, "cost": 5 }
+    },
+    "expect": {
+      "persona": "neoclassical_luxury", "tier": "economy",
+      "estimate": { "min": 272000000, "max": 442000000, "weeks": [4, 7] },
+      "lines": ["goal_wear", "old_building", "occupied", "orient_north", "regulations_known"],
+      "flags": ["inspect_utilities", "phased_execution"]
+    }
+  },
+  {
+    "name": "S09 full building on empty plot, warm & soft, durability — organic, standard",
+    "answers": {
+      "A1": "full_building", "A2": "empty_land", "A4L": 400, "A4W": 15,
+      "A5": { "kind": "tehran", "district": 1 }, "A8": "3to6", "A9": "partner",
+      "B1F": "added_value", "B2F": "check", "B3F": "unknown", "B4F": "residential",
+      "CF1": "right", "CF2": "both", "CF3": "right", "CF4": "right", "CF5": "left", "CF6": "warm_neutral",
+      "D1F": { "durability": 4, "aesthetics": 3, "maintenance": 2, "cost": 1 }
+    },
+    "expect": {
+      "persona": "organic_natural", "tier": "standard",
+      "estimate": { "min": 15600000000, "max": 19760000000, "weeks": [40, 70] },
+      "lines": ["goal_value", "regulations_check", "ground_residential", "orient_unknown"],
+      "flags": ["check_regulations"]
+    }
+  },
+  {
+    "name": "S10 clinic renovation, mixed taste, trust — low-confidence japandi",
+    "answers": {
+      "A1": "interior_renovation", "A2": "office", "A3": ["whole_unit"], "A4": 100,
+      "A5": { "kind": "tehran", "district": 7 }, "A6": "built", "A6AGE": "10to25", "A7": "no", "A8": "1to3", "A9": "partner",
+      "B1C": "visitors", "B1CN": 12, "B2C": "trust", "B3C": "in_progress", "B4": "circulation",
+      "C1": "left", "C2": "right", "C3": "right", "C4": "both", "C5": "right", "C6": "left", "C7": "right", "C8": "warm_neutral",
+      "D1": { "efficiency": 6, "aesthetics": 2, "wellbeing": 0, "durability": 2 }
+    },
+    "expect": {
+      "persona": "japandi", "percentMax": 50, "tier": "standard",
+      "estimate": { "min": 1725000000, "max": 2530000000, "weeks": [6, 10] },
+      "lines": ["need_circulation", "exp_trust", "brand_in_progress", "visitors_waiting", "space_whole"],
+      "flags": []
+    }
+  },
+  {
+    "name": "S11 every pair answered 'both' — fallback warm contemporary",
+    "answers": {
+      "A1": "interior_design", "A2": "apartment", "A3": ["kitchen"], "A4": 44,
+      "A5": { "kind": "tehran", "district": 10 }, "A6": "built", "A6AGE": "lt10", "A8": "exploring", "A9": "self",
+      "B1": { "counts": { "adults": 1 }, "toggles": {} },
+      "B2": ["exercise"], "B3": "semi_open", "B4": "circulation", "B5": "none",
+      "C1": "both", "C2": "both", "C3": "both", "C4": "both", "C5": "both", "C6": "both", "C7": "both", "C8": "warm_neutral",
+      "D1": { "efficiency": 2, "aesthetics": 3, "wellbeing": 3, "durability": 2 }
+    },
+    "expect": {
+      "persona": "warm_contemporary", "tier": "standard",
+      "estimate": { "min": 264000000, "max": 374000000, "weeks": [3, 5] },
+      "lines": ["need_circulation", "layout_semi_open", "exercise", "space_kitchen"],
+      "flags": []
+    }
+  },
+  {
+    "name": "S12 free text pushes 'natural' (capped at ±2), price unaffected — warm contemporary",
+    "answers": {
+      "A1": "interior_design", "A2": "apartment", "A3": ["whole_unit"], "A4": 100,
+      "A5": { "kind": "tehran", "district": 20 }, "A6": "built", "A6AGE": "10to25", "A8": "1to3", "A9": "self",
+      "B1": { "counts": { "adults": 2, "teens": 1 }, "toggles": {} },
+      "B2": ["cooking", "wfh", "kids_play"], "B3": "open", "B4": "privacy_noise", "B5": "none",
+      "C1": "right", "C2": "right", "C3": "left", "C4": "left", "C5": "right", "C6": "right", "C7": "left", "C8": "warm_neutral",
+      "D1": { "efficiency": 3, "aesthetics": 3, "wellbeing": 3, "durability": 1 },
+      "D2": "چوب زیاد و گیاه می‌خواهم"
+    },
+    "textAdjustments": [
+      { "axis": "natural_industrial", "delta": -2, "quote": "چوب" },
+      { "axis": "natural_industrial", "delta": -2, "quote": "گیاه" }
+    ],
+    "expect": {
+      "persona": "warm_contemporary", "tier": "standard",
+      "estimate": { "min": 600000000, "max": 850000000, "weeks": [6, 10] },
+      "lines": ["need_privacy_noise", "cooking_open", "wfh", "kids_play", "space_whole"],
+      "flags": [],
+      "vector": { "natural_industrial": -5 }
+    }
+  }
+]
