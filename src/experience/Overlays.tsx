@@ -447,7 +447,8 @@ function FormDialog() {
                 </button>
               )}
             </div>
-            {/* Class scenario (RINA-PLAN-v3 phase 5): client submits → the office opens /admin and sees it */}
+            {/* Class scenario (RINA-PLAN-v3 phase 5): client submits → the office opens /admin and sees it.
+                TODO phase 7 (#10): remove this link before any real deployment — clients must not be pointed at the admin panel. */}
             <a href="/admin" target="_blank" rel="noopener" className="mt-4 inline-block text-xs text-white/60 underline-offset-4 hover:text-accent hover:underline">
               {t('experience.form.openAdmin')} ↗
             </a>

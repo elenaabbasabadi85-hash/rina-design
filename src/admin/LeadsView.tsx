@@ -19,18 +19,20 @@ export function LeadsView({ leads, selected, onSelect }: { leads: StoredLead[]; 
 
   if (!leads.length) {
     return (
-      <div className={`${card} mx-auto max-w-[560px] p-8 text-center`}>
-        <p className="mb-2 text-lg font-bold">{t('admin.leads.empty')}</p>
-        <p className="mb-5 text-sm leading-7 text-ink-muted">{t('admin.leads.emptyHint')}</p>
-        <a href="/#space" className={btnPrimary}>
-          {t('admin.leads.openSite')}
-        </a>
+      <div className="flex flex-1 items-center justify-center pb-16">
+        <div className={`${card} w-full max-w-[560px] p-8 text-center`}>
+          <p className="mb-2 text-lg font-bold">{t('admin.leads.empty')}</p>
+          <p className="mb-5 text-sm leading-7 text-ink-muted">{t('admin.leads.emptyHint')}</p>
+          <a href="/#space" className={btnPrimary}>
+            {t('admin.leads.openSite')}
+          </a>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(300px,380px)_1fr] lg:items-start">
+    <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(300px,380px)_1fr] lg:items-start">
       <section aria-label={t('admin.nav.leads')} className={current ? 'hidden lg:block' : ''}>
         <p className="mb-2 text-xs text-ink-muted">
           {t('admin.leads.count', { n: new Intl.NumberFormat('fa-IR').format(leads.length) })} · {t('admin.leads.newest')}
@@ -65,7 +67,7 @@ export function LeadsView({ leads, selected, onSelect }: { leads: StoredLead[]; 
       {current ? (
         <LeadDetail key={current.lead.id} lead={current.lead} sum={current.sum} onBack={() => onSelect(null)} />
       ) : (
-        <div className={`${card} hidden p-10 text-center text-ink-muted lg:block`}>{t('admin.leads.select')}</div>
+        <div className={`${card} hidden items-center justify-center p-10 text-center text-ink-muted lg:flex lg:self-stretch`}>{t('admin.leads.select')}</div>
       )}
     </div>
   );

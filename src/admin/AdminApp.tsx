@@ -30,7 +30,7 @@ export default function AdminApp() {
   }, []);
 
   return (
-    <div className="min-h-full bg-page text-ivory" dir="rtl" lang="fa">
+    <div className="min-h-dvh bg-page text-ivory" dir="rtl" lang="fa">
       {authed ? (
         <AdminShell
           onLogout={() => {
@@ -84,7 +84,7 @@ function Login({ onOk }: { onOk: () => void }) {
   };
 
   return (
-    <main className="flex min-h-full items-center justify-center px-4 py-10">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-[420px]">
         <div className="mb-6 flex flex-col items-start gap-3">
           <Brand />
@@ -184,7 +184,10 @@ function AdminShell({ onLogout }: { onLogout: () => void }) {
       type="button"
       role="tab"
       aria-selected={tab === id}
-      onClick={() => setTab(id)}
+      onClick={() => {
+        setTab(id);
+        setToast(''); // a message belongs to the tab it was caused on
+      }}
       className={`min-h-11 rounded-full px-4 text-sm transition-colors ${tab === id ? 'bg-ivory/10 font-bold text-accent ring-1 ring-accent/60' : 'text-ivory/80 hover:text-ivory'}`}
     >
       {label}
@@ -192,7 +195,7 @@ function AdminShell({ onLogout }: { onLogout: () => void }) {
   );
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[1280px] flex-col px-4 pb-10 sm:px-6">
+    <div className="mx-auto flex min-h-dvh max-w-[1280px] flex-col px-4 pb-10 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 py-4">
         <div className="flex flex-wrap items-center gap-3">
           <Brand />
@@ -213,6 +216,13 @@ function AdminShell({ onLogout }: { onLogout: () => void }) {
           {tabBtn('leads', `${t('admin.nav.leads')}${leads ? ` (${new Intl.NumberFormat('fa-IR').format(leads.length)})` : ''}`)}
           {tabBtn('rates', t('admin.nav.rates'))}
         </div>
+        {/* Status messages are part of the page (never floating over the top bar or the content).
+            On the rates tab the save bar shows them, next to the buttons that caused them. */}
+        {tab === 'leads' && (
+          <p role="status" data-testid="admin-notice" className="order-last min-h-6 basis-full text-center text-sm font-bold text-accent-soft lg:order-none lg:basis-auto lg:flex-1">
+            {toast && `✓ ${toast}`}
+          </p>
+        )}
         {tab === 'leads' && (
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={exportCsv} disabled={!leads?.length} className={btnGhost}>
@@ -225,17 +235,13 @@ function AdminShell({ onLogout }: { onLogout: () => void }) {
         )}
       </div>
 
-      <main className="flex-1">
+      <main className="flex flex-1 flex-col">
         {tab === 'leads' ? (
           leads && <LeadsView leads={leads} selected={selected} onSelect={setSelected} />
         ) : (
-          <RatesView onToast={setToast} />
+          <RatesView notice={toast} onToast={setToast} />
         )}
       </main>
-
-      <p aria-live="polite" className={`fixed top-4 left-1/2 z-40 max-w-[92vw] -translate-x-1/2 rounded-full bg-ivory px-5 py-2 text-sm font-bold text-plaque shadow-lg transition-opacity ${toast ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-        {toast}
-      </p>
 
       {confirmClear && (
         <ClearDialog

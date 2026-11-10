@@ -64,7 +64,8 @@ function fromDraft(d: Draft): { table: RateTable; errors: Errors } {
 const sameTable = (a: RateTable, b: RateTable) =>
   a.rates.every((r, i) => r.min === b.rates[i]!.min && r.max === b.rates[i]!.max) && ZONES.every((z) => a.zones[z] === b.zones[z]);
 
-export function RatesView({ onToast }: { onToast: (msg: string) => void }) {
+/** `notice`: the latest status message (saved, reset, fix the errors…), shown in the save bar for a few seconds. */
+export function RatesView({ notice, onToast }: { notice: string; onToast: (msg: string) => void }) {
   const { t } = useTranslation();
   const stored = useRateTable();
   const [draft, setDraft] = useState<Draft>(() => toDraft(stored));
@@ -112,7 +113,7 @@ export function RatesView({ onToast }: { onToast: (msg: string) => void }) {
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-24">
+    <div className="flex flex-col gap-4">
       <div className={`${card} p-5`}>
         <h2 className="mb-2 text-lg font-bold">{t('admin.rates.title')}</h2>
         <p className="max-w-[820px] text-sm leading-7 text-ivory/80">{t('admin.rates.intro')}</p>
@@ -198,10 +199,12 @@ export function RatesView({ onToast }: { onToast: (msg: string) => void }) {
         </table>
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[rgba(30,24,19,0.95)] backdrop-blur">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <p className="text-sm text-ink-muted" aria-live="polite">
-            {dirty ? <span className="font-bold text-[#f1cd8e]">● {t('admin.rates.unsaved')}</span> : editedVsSample > 0 ? t('admin.rates.editedCount', { n: fa(editedVsSample) }) : t('estimate.sample')}
+      {/* In the page flow, after the last card, so it never hides a row; it floats at the bottom of the
+          window only while there are unsaved changes or a fresh message (the rows under it stay reachable by scrolling). */}
+      <div className={`z-30 rounded-2xl border bg-[rgba(30,24,19,0.96)] ${dirty || notice ? 'sticky bottom-3 border-accent/60 shadow-[0_-6px_24px_rgba(0,0,0,0.45)]' : 'border-white/10'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <p className="text-sm text-ink-muted" role="status" data-testid="admin-notice">
+            {notice ? <span className="font-bold text-accent-soft">{notice}</span> : dirty ? <span className="font-bold text-[#f1cd8e]">● {t('admin.rates.unsaved')}</span> : editedVsSample > 0 ? t('admin.rates.editedCount', { n: fa(editedVsSample) }) : t('estimate.sample')}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={reset} disabled={!rateStore.overrides() && !dirty} className={btnGhost}>
