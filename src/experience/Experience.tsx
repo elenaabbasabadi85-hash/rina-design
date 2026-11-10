@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CameraRig } from '../scene/CameraRig';
 import { DebugBridge } from './DebugBridge';
+import { StationGroup } from '../scene/atrium/StationGroup';
+import { AtriumRoom } from '../scene/environment/AtriumRoom';
 import { PanoramaRoom } from '../scene/environment/PanoramaRoom';
 import { BriefStation } from '../scene/stations/BriefStation';
 import { EstimateStation } from '../scene/stations/EstimateStation';
@@ -13,10 +15,11 @@ import { music } from './audio';
 import { currentQuestion } from '../flow/store';
 import { flowStore, STAGE_VIEW } from './flow';
 import { Overlays } from './Overlays';
-import { useUi } from './uiStore';
+import { useAtrium } from './atrium';
+import { ROOM, useUi } from './uiStore';
 
 /**
- * The full-screen 3D experience (RINA-PLAN-v3 phase 2).
+ * The full-screen 3D experience (RINA-PLAN-v3 phase 2, atrium §7; `?room=classic` = the earlier round room).
  * Target device: Surface Pro 2017 (Intel HD 620) → pixel ratio ≤ 1.25, no post-processing,
  * no transmission materials; panels are CanvasTexture planes.
  */
@@ -61,6 +64,8 @@ export default function Experience({ onExit }: { onExit: () => void }) {
       w.__rina = Object.assign(w.__rina ?? {}, {
         flow: flowStore,
         ui: useUi,
+        room: ROOM,
+        atrium: useAtrium,
         current: () => {
           const q = currentQuestion(flowStore.getState());
           return q ? { id: q.id, type: q.type, optional: !!q.optional } : null;
@@ -83,12 +88,24 @@ export default function Experience({ onExit }: { onExit: () => void }) {
         camera={{ fov: 66, near: 0.05, far: 100, position: [0, 1.2, 0] }}
         className="!fixed inset-0"
       >
-        <PanoramaRoom onLoad={() => useUi.getState().set({ panoReady: true })} />
+        {ROOM === 'classic' ? (
+          <PanoramaRoom onLoad={() => useUi.getState().set({ panoReady: true })} />
+        ) : (
+          <AtriumRoom onLoad={() => useUi.getState().set({ panoReady: true })} />
+        )}
         <CameraRig />
-        <WelcomeStation />
-        <QuestionStation />
-        <BriefStation />
-        <EstimateStation />
+        <StationGroup station="welcome">
+          <WelcomeStation />
+        </StationGroup>
+        <StationGroup station="questions">
+          <QuestionStation />
+        </StationGroup>
+        <StationGroup station="brief">
+          <BriefStation />
+        </StationGroup>
+        <StationGroup station="estimate">
+          <EstimateStation />
+        </StationGroup>
         {DEBUG && <DebugBridge />}
       </Canvas>
       <Overlays onExit={onExit} />

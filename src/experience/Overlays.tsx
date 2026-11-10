@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isValidAnswer, type LocationValue, type NumberQuestion, type Question } from '../config/questions';
+import { isValidAnswer, visibleQuestions, type LocationValue, type NumberQuestion, type Question } from '../config/questions';
 import { currentQuestion } from '../flow/store';
 import { formatNumber } from '../i18n/format';
 import { validateLead, type Lead, type LeadField } from '../lead/validate';
 import { parseLocalizedNumber } from '../lib/digits';
+import { SECTION_STOP, STOPS } from '../scene/atrium/stops';
 import { useBrief } from '../scene/stations/BriefStation';
 import { useEstimate } from '../scene/stations/EstimateStation';
 import { music } from './audio';
 import { flowStore, useFlow } from './flow';
-import { clampZoom, useUi, writeMuted, type View } from './uiStore';
+import { questionStopOf, useTargetStop } from './atrium';
+import { clampZoom, ROOM, useUi, writeMuted, type View } from './uiStore';
 
 const glass = 'border border-[rgba(200,164,106,0.45)] bg-[rgba(40,32,26,0.62)] backdrop-blur-md';
 const btn = 'min-h-11 rounded-full px-4 text-sm transition-colors focus-visible:outline-2';
@@ -23,7 +25,7 @@ export function Overlays({ onExit }: { onExit: () => void }) {
   return (
     <>
       <TopBar onExit={onExit} />
-      <Nav />
+      {ROOM === 'classic' ? <Nav /> : <AtriumNav />}
       <BackButton />
       <InputBar />
       <ZoomControls />
@@ -92,6 +94,70 @@ function Nav() {
         className={`${btn} whitespace-nowrap ${lookUp ? 'bg-accent font-bold text-plaque' : 'text-white/80 hover:text-white'}`}
       >
         {t('experience.nav.ceiling')}
+      </button>
+    </nav>
+  );
+}
+
+/**
+ * Atrium station bar (RINA-PLAN-v3 §7): the six stops of the ramp + look up (oculus and tree).
+ * Section stops (s2–s4): the current section, or back to an earlier one; later sections open once reached.
+ */
+function goStop(i: number) {
+  const ui = useUi.getState();
+  const flow = flowStore.getState();
+  if (i === 0) return ui.goView('welcome');
+  if (i === 4) return ui.goView('brief');
+  if (i === 5) return ui.goView('estimate');
+  if (flow.stage === 'welcome' && i === 1) {
+    music.start(ui.muted);
+    return flow.start();
+  }
+  if (flow.stage !== 'questions') return ui.goView('questions', i);
+  const here = questionStopOf(flow, null);
+  if (i < here) {
+    const first = visibleQuestions(flow.answers).findIndex((q) => SECTION_STOP[q.section] === i);
+    ui.set({ locationKind: null, draft: '' });
+    if (first >= 0) flow.jumpBack(first);
+  }
+  if (i <= here) ui.goView('questions');
+}
+
+function AtriumNav() {
+  const { t } = useTranslation();
+  const stop = useTargetStop();
+  const lookUp = useUi((s) => s.lookUp);
+  const zoom = useUi((s) => s.zoom);
+  const stage = useFlow((s) => s.stage);
+  const answers = useFlow((s) => s.answers);
+  const step = useFlow((s) => s.step);
+  if (zoom) return null;
+  const here = stage === 'questions' ? questionStopOf({ stage, answers, step }, null) : null;
+  return (
+    <nav aria-label={t('experience.nav.label')} className={`${glass} fixed bottom-4 left-1/2 z-10 flex max-w-[96vw] -translate-x-1/2 gap-1 overflow-x-auto rounded-full p-1.5`}>
+      {STOPS.map((s, i) => {
+        const on = stop === i && !lookUp;
+        const locked = here !== null && i >= 1 && i <= 3 && i > here; // a later section, not reached yet
+        return (
+          <button
+            key={s.id}
+            type="button"
+            aria-current={on ? 'true' : undefined}
+            disabled={locked}
+            onClick={() => goStop(i)}
+            className={`${btn} whitespace-nowrap disabled:opacity-40 ${on ? 'bg-accent font-bold text-plaque' : 'text-white/80 enabled:hover:text-white'}`}
+          >
+            {t(`experience.nav.stops.${s.id}`)}
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        aria-pressed={lookUp}
+        onClick={() => useUi.getState().set({ lookUp: !lookUp, zoom: null })}
+        className={`${btn} whitespace-nowrap ${lookUp ? 'bg-accent font-bold text-plaque' : 'text-white/80 hover:text-white'}`}
+      >
+        {t('experience.nav.up')}
       </button>
     </nav>
   );

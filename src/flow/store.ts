@@ -58,6 +58,8 @@ export interface FlowState {
   /** Skips an optional question */
   skip(): boolean;
   back(): void;
+  /** Return to an earlier question (station bar → an earlier section). Only backwards, only while answering. */
+  jumpBack(step: number): boolean;
   goTo(stage: Exclude<Stage, 'welcome' | 'questions'>): boolean;
   setTier(tier: QualityTier): void;
   reset(): void;
@@ -205,6 +207,14 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
         } else if (s.stage === 'estimate' || s.stage === 'form') {
           enter(ORDER[ORDER.indexOf(s.stage) - 1]!);
         }
+      },
+
+      jumpBack(step) {
+        const s = get();
+        if (s.stage !== 'questions' || !Number.isInteger(step) || step < 0 || step >= s.step) return false;
+        emit({ name: 'step_back', stage: 'questions', questionId: currentQuestion(s)?.id, step: s.step });
+        viewStep(step);
+        return true;
       },
 
       goTo(stage) {

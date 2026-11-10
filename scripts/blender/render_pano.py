@@ -22,6 +22,8 @@ sc.cycles.use_adaptive_sampling = True
 sc.cycles.adaptive_threshold = 0.02
 sc.cycles.use_denoising = True
 sc.cycles.max_bounces = 6
+sc.cycles.diffuse_bounces = 3
+sc.cycles.sample_clamp_indirect = 8
 sc.cycles.glossy_bounces = 3
 sc.cycles.caustics_reflective = False
 sc.cycles.caustics_refractive = False
@@ -46,7 +48,7 @@ cd.type = 'PANO'
 cd.panorama_type = 'EQUIRECTANGULAR'
 cam = bpy.data.objects.new('pano', cd)
 bpy.context.collection.objects.link(cam)
-cam.location = (0, 0, 1.2)
+cam.location = tuple(float(v) for v in os.environ.get('CAMLOC', '0,0,1.2').split(','))
 # equirect centre column looks along camera -Z; aim it at +Y (welcome wall)
 cam.rotation_euler = (math.radians(90), 0, 0)
 sc.camera = cam

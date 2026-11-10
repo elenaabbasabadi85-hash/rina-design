@@ -19,6 +19,7 @@ export function DebugBridge() {
       });
       if (!found) return null;
       const mesh = found as THREE.Mesh;
+      for (let o: THREE.Object3D | null = mesh; o; o = o.parent) if (!o.visible) return null; // atrium: station at another stop
       const geo = mesh.geometry as THREE.PlaneGeometry;
       const { width, height } = geo.parameters;
       const p = new THREE.Vector3((u - 0.5) * width, (0.5 - v) * height, 0);

@@ -701,7 +701,16 @@
       "questions": "Details & questions",
       "brief": "Brief & portfolio",
       "estimate": "Estimate & request",
-      "ceiling": "Look up"
+      "ceiling": "Look up",
+      "stops": {
+        "s1": "Welcome",
+        "s2": "Project details",
+        "s3": "Life & needs",
+        "s4": "Taste & priorities",
+        "s5": "Brief & portfolio",
+        "s6": "Estimate & request"
+      },
+      "up": "Look up"
     },
     "welcome": {
       "title": "Rina Design",
