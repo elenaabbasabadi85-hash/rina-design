@@ -814,7 +814,7 @@
       },
       "doneTitle": "Your request has been registered",
       "doneBody": "Thank you, {{name}}. The office will contact you soon.",
-      "offlineNote": "This trial version is not connected to the server yet, so the request was not sent to the office.",
+      "offlineNote": "Demo version: the request was saved in this browser only and was not sent to the office.",
       "summary": {
         "work": "Work",
         "area": "Size",
@@ -823,12 +823,58 @@
         "persona": "Design direction",
         "estimate": "Estimate"
       },
-      "tehranDistrict": "Tehran, district {{d}}"
+      "tehranDistrict": "Tehran, district {{d}}",
+      "previewEmail": "View manager email"
     },
     "fps": "fps",
     "questions": {
       "idle": "To begin, choose “I have a design or renovation” at the welcome station",
       "done": "Questionnaire complete ✓"
+    }
+  },
+  "email": {
+    "subject": "New consultation request — {{name}} — {{work}}",
+    "heading": "New consultation request",
+    "intro": "Submitted from the Rina Design 3D space.",
+    "contact": "Contact",
+    "project": "Project",
+    "call": "Call the client",
+    "noBrief": "The questionnaire is incomplete.",
+    "flags": "Notes for the office",
+    "clientText": "Client's own words",
+    "footer": "Received: {{time}} · Request ID: {{id}}",
+    "fields": {
+      "mobile": "Mobile",
+      "email": "Email",
+      "notes": "Client notes",
+      "work": "Work",
+      "property": "Property",
+      "spaces": "Spaces",
+      "area": "Usable area",
+      "landArea": "Land area",
+      "floors": "Floors",
+      "width": "Frontage",
+      "location": "Location",
+      "condition": "Building",
+      "occupied": "Occupied during works",
+      "start": "Start",
+      "decision": "Decision maker",
+      "household": "Household",
+      "tier": "Quality level",
+      "quantity": "Quantity",
+      "zone": "Zone factor",
+      "time": "Approx. time"
+    },
+    "preview": {
+      "title": "Manager email preview",
+      "demoLabel": "Demo version: email not sent",
+      "intro": "In the real version this exact email goes to the office manager. In this demo the request was only saved in this browser.",
+      "notPersisted": "This browser refused storage; the request is kept only until this page is closed.",
+      "to": "To",
+      "toValue": "Rina Design office manager",
+      "subject": "Subject",
+      "continue": "Continue",
+      "frameTitle": "Manager email"
     }
   }
 }

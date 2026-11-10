@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QualityTier } from '../../config/personas';
 import type { PointsValue } from '../../config/questions';
-import { SAMPLE_RATE_TABLE } from '../../config/sampleRates';
+import { SAMPLE_RATE_TABLE } from '../../config/rates';
 import { estimate, estimateInputFromAnswers, suggestQualityTier, type EstimateResult } from '../../estimate/engine';
 import { flowStore, useFlow } from '../../experience/flow';
 import { useUi } from '../../experience/uiStore';
