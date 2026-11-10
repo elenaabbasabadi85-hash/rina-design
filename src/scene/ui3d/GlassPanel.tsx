@@ -29,7 +29,10 @@ export interface GlassPanelProps {
   /** Size in metres */
   w: number;
   h: number;
-  at: Placement;
+  /** Where the panel stands around the client … */
+  at?: Placement;
+  /** … or an explicit pose (e.g. a frame hung on the atrium wall). One of the two is required. */
+  pose?: { position: THREE.Vector3; quaternion: THREE.Quaternion };
   /** Draws the panel content on top of the glass background. Pixel units (W × H). */
   draw: (g: G, W: number, H: number, s: PaintState) => void;
   /** Repaint when any of these change */
@@ -55,6 +58,7 @@ export function GlassPanel({
   w,
   h,
   at,
+  pose,
   draw,
   deps,
   onClick,
@@ -100,7 +104,10 @@ export function GlassPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvas, ctx, texture, hot, hotRegion, selected, bare, fontsReady, lang, ...deps]);
 
-  const base = useMemo(() => placement(at), [at.angle, at.radius, at.y, at.offset ?? 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(
+    () => (pose ? { position: pose.position.clone(), quaternion: pose.quaternion.clone() } : placement(at!)),
+    [pose, at?.angle, at?.radius, at?.y, at?.offset ?? 0], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // gentle float + "come forward" when hovered / selected (towards the camera at the centre)
   const forward = useRef(0);

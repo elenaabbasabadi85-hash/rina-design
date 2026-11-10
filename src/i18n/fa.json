@@ -84,6 +84,7 @@
   },
   "flow": {
     "stepOf": "قدم {{step}} از {{total}}",
+    "sectionStepOf": "بخش {{section}} از {{sections}}   •   سؤال {{step}} از {{total}}",
     "back": "قبلی",
     "continue": "ادامه",
     "skip": "رد کردن",

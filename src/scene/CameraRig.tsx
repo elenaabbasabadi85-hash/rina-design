@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { walk } from '../experience/atrium';
 import { clampZoom, ROOM, useUi, VIEW_YAW } from '../experience/uiStore';
-import { atriumViewAngle, stationRotation, walkFovFactor } from './atrium/stops';
+import { galleryFrames } from './atrium/gallery';
+import { atriumViewAngle, atriumViewPitch, walkFovFactor } from './atrium/stops';
 import { PORTFOLIO_FRAMES } from './stations/portfolioLayout';
 import { placement } from './ui3d/place';
 
@@ -11,7 +12,6 @@ import { placement } from './ui3d/place';
 export const EYE = new THREE.Vector3(0, 1.2, 0);
 const BASE_FOV = 66;
 const DEG = Math.PI / 180;
-const UP = new THREE.Vector3(0, 1, 0);
 
 /** Vertical FOV that keeps ≥ 52° horizontally on portrait phones (the widest panel, 3.3 m at 4.3 m, needs ~42°). */
 export function fovFor(aspect: number): number {
@@ -119,15 +119,15 @@ export function CameraRig() {
       // aim at the zoomed portfolio frame
       const f = PORTFOLIO_FRAMES[ui.zoom.index]!;
       const side = ui.lang === 'fa' ? 1 : -1;
-      const pos = placement({ ...f.at, offset: (f.at.offset ?? 0) * side }).position;
-      if (ROOM === 'atrium') pos.applyAxisAngle(UP, stationRotation('brief', 4));
+      // atrium: the frames hang on the ramp wall at s5 (world positions)
+      const pos = ROOM === 'atrium' ? galleryFrames(ui.lang === 'fa')[ui.zoom.index]!.position.clone() : placement({ ...f.at, offset: (f.at.offset ?? 0) * side }).position;
       const p = pos.sub(EYE);
       yawTarget = Math.atan2(-p.x, -p.z);
       pitchTarget = Math.atan2(p.y, Math.hypot(p.x, p.z));
       fovTarget = fovTarget / ui.zoom.level / 1.6;
     } else {
       yawTarget = -(ROOM === 'atrium' ? atriumViewAngle(ui.view, walk.heading) : VIEW_YAW[ui.view]) * DEG;
-      pitchTarget = ui.lookUp ? 1.0 : 0.02;
+      pitchTarget = ui.lookUp ? 1.0 : 0.02 + (ROOM === 'atrium' ? atriumViewPitch(ui.view, walk.heading) : 0);
     }
     st.yawT = nearestAngle(st.yaw, yawTarget);
     st.pitchT = pitchTarget;

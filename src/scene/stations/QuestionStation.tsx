@@ -13,8 +13,8 @@ import {
   type Question,
 } from '../../config/questions';
 import { flowStore, useFlow } from '../../experience/flow';
-import { useUi } from '../../experience/uiStore';
-import { currentQuestion, progress } from '../../flow/store';
+import { ROOM, useUi } from '../../experience/uiStore';
+import { currentQuestion, progress, sectionProgress } from '../../flow/store';
 import { formatNumber } from '../../i18n/format';
 import { PAIR_ART, drawArt } from '../ui3d/art';
 import { C, fitText, paragraph, pill, roundButton, roundRect, text, textStart, type G } from '../ui3d/canvas2d';
@@ -111,7 +111,12 @@ function Header({ q, answers, step, total }: { q: Question; answers: Answers; st
   const title = t(`questions.${q.id}.${variant ?? 'title'}`);
   const hintKey = q.type === 'pair' ? 'experience.pair.chooseHint' : `questions.${q.id}.hint`;
   const hint = i18n.exists(hintKey) ? t(hintKey) : '';
-  const line1 = `${t(sectionKey(q, answers))}   •   ${t('flow.stepOf', { step: formatNumber(step, lang), total: formatNumber(total, lang) })}`;
+  const n = (v: number) => formatNumber(v, lang);
+  const sp = ROOM === 'atrium' ? sectionProgress({ answers, step: step - 1 }) : undefined;
+  const counter = sp
+    ? t('flow.sectionStepOf', { section: n(sp.sectionIndex), sections: n(sp.sections), step: n(sp.step), total: n(sp.total) })
+    : t('flow.stepOf', { step: n(step), total: n(total) });
+  const line1 = `${t(sectionKey(q, answers))}   •   ${counter}`;
   return (
     <GlassPanel
       label="question-header"
