@@ -3,6 +3,7 @@
  * Usage: npm run walk -- [baseUrl] [scenarioIndex] [atrium|classic]
  *   baseUrl defaults to http://localhost:4173 (npm run preview); room defaults to the atrium
  *   Atrium: also saves one screenshot per stop (stop-s1 … stop-s6) and the look-up view.
+ *   Ends with the class scenario: the done screen's link opens /admin in a new tab → login, the request, email, CSV, rates, clear.
  * Uses system Edge (Playwright's Chromium download is geo-blocked here) on the real GPU (D3D11; on the
  * Surface that is the target HD 620). WALK_GL=swiftshader falls back to CPU WebGL (~1 fps, slow but works anywhere).
  */
@@ -88,7 +89,7 @@ async function shot(name: string) {
 
 console.log(`▶ ${sc.name}`);
 await page.goto(`${base}/?debug${ATRIUM ? '' : '&room=classic'}#space`, { waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.removeItem('rina.leads'));
+await page.evaluate(() => ['rina.leads', 'rina.rates'].forEach((k) => localStorage.removeItem(k)));
 await page.waitForFunction(() => (globalThis as any).__rina?.screenOf && (globalThis as any).__rina.ui.getState().panoReady && (globalThis as any).__rina.ui.getState().fontsReady, null, { timeout: 30000 });
 await page.evaluate(() => sessionStorage.clear());
 await sleep(1500);
@@ -257,6 +258,104 @@ if (ATRIUM && stopsTaken.size !== 6) {
   process.exitCode = 1;
 }
 console.log(`  final stage: ${end.stage}`);
+
+// ---- phase 5: the class scenario — the office opens /admin (link on the done screen, new tab) and sees the request
+{
+  const [admin] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: /پنل مدیر|admin panel/i }).click()]);
+  admin.on('pageerror', (e) => errors.push(`admin: ${e.message}`));
+  admin.on('console', (m) => m.type() === 'error' && errors.push(`admin: ${m.text()}`));
+  await admin.waitForLoadState('networkidle');
+  const adminShot = async (name: string, fullPage = false) => {
+    await sleep(300);
+    await admin.screenshot({ path: `${OUT}/${name}.png`, fullPage });
+    console.log(`  📸 ${name}`);
+  };
+  if (new URL(admin.url()).pathname !== '/admin') throw new Error(`admin link opened ${admin.url()}`);
+  await admin.getByText('امنیت واقعی ندارد').waitFor();
+  await adminShot('17-admin-login');
+  await admin.getByLabel('رمز نمایشی').fill('wrong');
+  await admin.getByRole('button', { name: 'ورود' }).click();
+  await admin.getByRole('alert').getByText('رمز درست نیست').waitFor();
+  await admin.getByLabel('رمز نمایشی').fill('rina۱۴۰۵');
+  await admin.getByRole('button', { name: 'ورود' }).click();
+
+  const item = admin.getByRole('button', { name: /الینا آزمایشی/ });
+  await item.waitFor();
+  if ((await item.count()) !== 1) throw new Error('admin list should show exactly the one request');
+  await adminShot('18-admin-list');
+  await item.click();
+  await admin.getByRole('heading', { name: 'الینا آزمایشی', level: 2 }).waitFor();
+  await admin.getByRole('heading', { name: /برنامه|Program/ }).first().waitFor();
+  await adminShot('19-admin-request');
+  await adminShot('19b-admin-request-full', true);
+  await admin.getByRole('button', { name: 'باز کردن ایمیل مدیر' }).click();
+  await admin.getByRole('dialog', { name: 'پیش‌نمایش ایمیل مدیر' }).waitFor();
+  await adminShot('19c-admin-email');
+  await admin.getByRole('button', { name: 'بستن' }).click();
+
+  // CSV
+  const [download] = await Promise.all([admin.waitForEvent('download'), admin.getByRole('button', { name: /خروجی CSV/ }).click()]);
+  const csv = readFileSync((await download.path())!, 'utf8');
+  console.log(`  csv: ${download.suggestedFilename()} — ${csv.trim().split('\r\n').length - 1} row(s)`);
+  if (!csv.startsWith('\uFEFF') || !csv.includes('الینا آزمایشی') || !csv.includes('0912 123 4567')) throw new Error('CSV export is missing the request');
+  writeFileSync(`${OUT}/18b-leads.csv`, csv);
+
+  // rates: raise this request's rate → the request page shows the estimate on the new rates
+  const lead = ((await admin.evaluate("JSON.parse(localStorage.getItem('rina.leads'))")) as { answers: { A1: string }; estimate: { status: string; tier: string } }[])[0]!;
+  await admin.getByRole('tab', { name: 'نرخ‌ها و ضرایب' }).click();
+  await admin.getByRole('heading', { name: 'نرخ‌ها و ضرایب منطقه' }).waitFor();
+  await adminShot('20-admin-rates');
+  await adminShot('20b-admin-rates-full', true);
+  if (lead.estimate.status === 'ok') {
+    // the example table under the editor is for the standard tier: it must follow a standard-rate edit live
+    const ex = admin.getByTestId(`example-${lead.answers.A1}`);
+    const before = await ex.textContent();
+    await admin.locator(`[id="rate-${lead.answers.A1}/standard/max"]`).fill('۱۲');
+    const after = await ex.textContent();
+    if (after === before) throw new Error('example estimate did not follow the edit');
+    // the request's own tier (the walk picks luxury): validation, then a higher rate
+    const k = `${lead.answers.A1}/${lead.estimate.tier}`;
+    const min = admin.locator(`[id="rate-${k}/min"]`);
+    const max = admin.locator(`[id="rate-${k}/max"]`);
+    await max.fill('1');
+    await admin.getByText('حداقل نباید از حداکثر بیشتر باشد').waitFor(); // validation
+    await max.fill('۳۰');
+    await min.fill('۲۰');
+    await adminShot('20c-admin-rates-edited');
+    await admin.getByRole('button', { name: 'ذخیره در این مرورگر' }).click();
+    await admin.getByText(/ذخیره شد/).waitFor();
+    console.log(`  rates: ${k} → 20–30 M; standard example ${before} → ${after}`);
+    const savedRates = (await admin.evaluate("localStorage.getItem('rina.rates')")) as string | null;
+    if (!savedRates?.includes('20000000')) throw new Error('rates not saved in localStorage');
+    await admin.getByRole('tab', { name: /درخواست‌ها/ }).click();
+    await admin.getByRole('button', { name: /الینا آزمایشی/ }).click();
+    await admin.getByTestId('estimate-now').getByText('با نرخ‌های فعلی این مرورگر').waitFor();
+    await admin.getByTestId('estimate-now').scrollIntoViewIfNeeded();
+    await adminShot('21-admin-estimate-now');
+  }
+
+  // phone width
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await adminShot('22-admin-mobile');
+  await admin.setViewportSize({ width: 1440, height: 900 });
+
+  // clear demo data — with a confirmation step
+  await admin.getByRole('button', { name: 'پاک کردن داده‌های نمایشی' }).click();
+  const dialog = admin.getByRole('alertdialog', { name: 'داده‌های نمایشی پاک شوند؟' });
+  await dialog.waitFor();
+  await adminShot('23-admin-clear-confirm');
+  await dialog.getByRole('button', { name: 'انصراف' }).click();
+  if ((await admin.evaluate("JSON.parse(localStorage.getItem('rina.leads') || '[]').length")) !== 1) throw new Error('cancel must not clear');
+  await admin.getByRole('button', { name: 'پاک کردن داده‌های نمایشی' }).click();
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'بله، پاک کن' }).click();
+  await admin.getByText('هنوز درخواستی در این مرورگر ثبت نشده است.').waitFor();
+  const left = await admin.evaluate("[localStorage.getItem('rina.leads'), localStorage.getItem('rina.rates')]");
+  if (JSON.stringify(left) !== '[null,null]') throw new Error(`clear left data behind: ${JSON.stringify(left)}`);
+  await adminShot('24-admin-cleared');
+  console.log('  admin: login ✓ list ✓ request ✓ email ✓ csv ✓ rates ✓ clear ✓');
+  await admin.close();
+}
 
 await browser.close();
 if (errors.length) {
