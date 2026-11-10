@@ -27,7 +27,7 @@ const RAW: Omit<Stop, 'angle'>[] = [
   { id: 's2', b: [2.287, -7.038, 3.965], offset: 25, pitch: 4 }, // section A — open floor and wall on the right
   { id: 's3', b: [-4.35, 5.987, 6.33], offset: -25, pitch: 4 }, // section B — plain wall on the left
   { id: 's4', b: [5.987, -4.35, 8.695], offset: 25, pitch: 4 }, // sections C + D — wall on the right
-  { id: 's5', b: [-5.987, 4.35, 10.845], offset: -25, pitch: 4 }, // brief (+ portfolio on the ramp wall)
+  { id: 's5', b: [-5.987, 4.35, 10.845], offset: -45, pitch: 4 }, // brief (densest text) fully on the white wall; portfolio on the ramp wall
   { id: 's6', b: [4.35, -5.987, 12.78], offset: 25, pitch: 4 }, // estimate + form (top balcony)
 ];
 
