@@ -38,6 +38,16 @@ describe('flow store (state machine)', () => {
     expect(progress(s())).toMatchObject({ section: 'A', step: 1 });
   });
 
+  it('the step total is realistic before the branch is known, and exact once it is', () => {
+    const { s } = setup();
+    s().start();
+    expect(progress(s())!.total).toBeGreaterThanOrEqual(20);
+    s().answer('A1', 'facade_design');
+    s().next();
+    s().answer('A2', 'apartment');
+    expect(progress(s())!.total).toBe(visibleQuestions({ ...s().answers, A6: 'built' }).length);
+  });
+
   it('next is blocked until the current question has a valid answer', () => {
     const { s } = setup();
     s().start();

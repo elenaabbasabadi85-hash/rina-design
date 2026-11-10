@@ -12,6 +12,7 @@
     "assets": "tsx scripts/process-assets.ts",
     "seed": "tsx scripts/seed.ts",
     "shot": "tsx scripts/screenshot.ts",
+    "walk": "tsx scripts/walkthrough.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -19,7 +20,6 @@
     "@anthropic-ai/sdk": "^1.2.0",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.18.0",
-    "@react-three/postprocessing": "^2.19.1",
     "@supabase/supabase-js": "^2.118.0",
     "framer-motion": "^11.18.2",
     "gsap": "^3.15.0",

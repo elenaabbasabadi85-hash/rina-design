@@ -1,0 +1,608 @@
+import { useThree } from '@react-three/fiber';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PALETTES, type PaletteId } from '../../config/palettes';
+import {
+  branchOf,
+  type Answers,
+  type CountersQuestion,
+  type CountersValue,
+  type LocationValue,
+  type PointsQuestion,
+  type PointsValue,
+  type Question,
+} from '../../config/questions';
+import { flowStore, useFlow } from '../../experience/flow';
+import { useUi } from '../../experience/uiStore';
+import { currentQuestion, progress } from '../../flow/store';
+import { formatNumber } from '../../i18n/format';
+import { PAIR_ART, drawArt } from '../ui3d/art';
+import { C, fitText, paragraph, pill, roundButton, roundRect, text, textStart, type G } from '../ui3d/canvas2d';
+import { GlassPanel, type Region } from '../ui3d/GlassPanel';
+import { cardGrid, PANEL_RADIUS, rowOffsets } from '../ui3d/place';
+
+const A = 90;
+const R = PANEL_RADIUS;
+const BODY_Y = 1.42;
+const CONTINUE_Y = 0.48;
+export const AUTO_ADVANCE_MS = 280;
+
+// ------------------------------------------------------------------ helpers
+
+function useAdvance(qid: string) {
+  const pending = useRef(false);
+  /** Store the answer; for single-step choices move on after 280 ms (RINA-PLAN-v3 §3). */
+  return (value: Parameters<ReturnType<typeof flowStore.getState>['answer']>[1], auto = true) => {
+    if (pending.current) return;
+    if (!flowStore.getState().answer(qid, value)) return;
+    if (!auto) return;
+    pending.current = true;
+    window.setTimeout(() => {
+      pending.current = false;
+      flowStore.getState().next();
+    }, AUTO_ADVANCE_MS);
+  };
+}
+
+function sectionKey(q: Question, a: Answers) {
+  return q.section === 'B' && branchOf(a) === 'facade' ? 'sections.BF' : `sections.${q.section}`;
+}
+
+function ContinuePill({ enabled, onClick, label }: { enabled: boolean; onClick: () => void; label: string }) {
+  return (
+    <GlassPanel
+      label="continue"
+      w={1.3}
+      h={0.42}
+      bare
+      at={{ angle: A, radius: R - 0.05, y: CONTINUE_Y }}
+      deps={[enabled, label]}
+      onClick={enabled ? onClick : undefined}
+      draw={(g, W, H, s) => {
+        g.globalAlpha = enabled ? 1 : 0.4;
+        pill(g, label, W / 2, H / 2, W * 0.86, true, s.hot ? 70 : 64, 30);
+        g.globalAlpha = 1;
+      }}
+    />
+  );
+}
+
+// ------------------------------------------------------------------ station
+
+export function QuestionStation() {
+  const { t } = useTranslation();
+  const stage = useFlow((s) => s.stage);
+  const answers = useFlow((s) => s.answers);
+  const step = useFlow((s) => s.step);
+
+  if (stage !== 'questions') {
+    const done = stage !== 'welcome';
+    return (
+      <GlassPanel
+        label="questions-idle"
+        w={2.8}
+        h={0.9}
+        at={{ angle: A, radius: R, y: 1.6 }}
+        deps={[done, t]}
+        draw={(g, W, H) => {
+          text(g, t('experience.nav.questions'), W / 2, H * 0.42, 44, C.white, true);
+          text(g, done ? t('experience.questions.done') : t('experience.questions.idle'), W / 2, H * 0.74, 28, C.accent);
+        }}
+      />
+    );
+  }
+
+  const q = currentQuestion({ stage, answers, step });
+  const prog = progress({ answers, step });
+  if (!q || !prog) return null;
+  return (
+    <group>
+      <Header q={q} answers={answers} step={prog.step} total={prog.total} />
+      <ProgressDots step={prog.step} total={prog.total} />
+      <QuestionBody key={q.id} q={q} answers={answers} />
+    </group>
+  );
+}
+
+function Header({ q, answers, step, total }: { q: Question; answers: Answers; step: number; total: number }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const variant = q.titleVariant?.(answers);
+  const title = t(`questions.${q.id}.${variant ?? 'title'}`);
+  const hintKey = q.type === 'pair' ? 'experience.pair.chooseHint' : `questions.${q.id}.hint`;
+  const hint = i18n.exists(hintKey) ? t(hintKey) : '';
+  const line1 = `${t(sectionKey(q, answers))}   •   ${t('flow.stepOf', { step: formatNumber(step, lang), total: formatNumber(total, lang) })}`;
+  return (
+    <GlassPanel
+      label="question-header"
+      w={3.3}
+      h={0.95}
+      at={{ angle: A, radius: R, y: 2.6 }}
+      deps={[title, hint, line1]}
+      draw={(g, W, H) => {
+        text(g, line1, W / 2, H * 0.3, 28, C.accent, true);
+        fitText(g, title, W / 2, H * (hint ? 0.6 : 0.68), 42, C.white, true, W - 90);
+        if (hint) fitText(g, hint, W / 2, H * 0.84, 24, C.muted, false, W - 90);
+      }}
+    />
+  );
+}
+
+function ProgressDots({ step, total }: { step: number; total: number }) {
+  const rtl = useUi((s) => s.lang) === 'fa';
+  return (
+    <GlassPanel
+      label="progress"
+      w={2.4}
+      h={0.2}
+      bare
+      at={{ angle: A, radius: R, y: 0.1 }}
+      deps={[step, total, rtl]}
+      draw={(g, W, H) => {
+        for (let i = 0; i < total; i++) {
+          const x = W * 0.04 + (i * (W * 0.92)) / Math.max(1, total - 1);
+          g.beginPath();
+          g.arc(rtl ? W - x : x, H / 2, i === step - 1 ? 10 : 6, 0, Math.PI * 2);
+          g.fillStyle = i < step - 1 ? C.accent : i === step - 1 ? C.white : 'rgba(255,255,255,0.3)';
+          g.fill();
+        }
+      }}
+    />
+  );
+}
+
+function QuestionBody({ q, answers }: { q: Question; answers: Answers }) {
+  switch (q.type) {
+    case 'single':
+      return <SingleOrMulti q={q} answers={answers} multi={false} />;
+    case 'multi':
+      return <SingleOrMulti q={q} answers={answers} multi />;
+    case 'pair':
+      return <Pair q={q} answers={answers} />;
+    case 'palette':
+      return <Palette q={q} answers={answers} />;
+    case 'counters':
+      return <Counters q={q} answers={answers} />;
+    case 'points':
+      return <Points q={q} answers={answers} />;
+    case 'location':
+      return <Location answers={answers} />;
+    case 'number':
+    case 'text':
+      return <TypedValue q={q} answers={answers} />;
+  }
+}
+
+// ------------------------------------------------------------------ choice cards
+
+function SingleOrMulti({ q, answers, multi }: { q: Question & { options: readonly string[] }; answers: Answers; multi: boolean }) {
+  const { t } = useTranslation();
+  const rtl = useUi((s) => s.lang) === 'fa';
+  const choose = useAdvance(q.id);
+  const current = answers[q.id];
+  const [picked, setPicked] = useState<string[]>(Array.isArray(current) ? current : []);
+  const portrait = useThree((st) => st.size.width < st.size.height);
+  const grid = cardGrid(q.options.length, portrait, rtl, BODY_Y);
+  const max = q.type === 'multi' ? q.max : 1;
+  const min = q.type === 'multi' ? q.min : 1;
+
+  return (
+    <group>
+      {q.options.map((opt, k) => {
+        const label = t(`questions.${q.id}.options.${opt}`);
+        const sel = multi ? picked.includes(opt) : current === opt;
+        return (
+          <GlassPanel
+            key={opt}
+            label={`option:${opt}`}
+            w={grid.w}
+            h={grid.h}
+            selected={sel}
+            at={{ angle: A, radius: R, y: grid.cells[k]!.y, offset: grid.cells[k]!.offset }}
+            deps={[label]}
+            onClick={() => {
+              if (!multi) return choose(opt);
+              setPicked((p) => (p.includes(opt) ? p.filter((x) => x !== opt) : p.length < max ? [...p, opt] : [...p.slice(1), opt]));
+            }}
+            draw={(g, W, H, s) => paragraph(g, label, W / 2, H / 2, 36, s.hot || s.sel ? C.accent : C.white, true, W - 60, 3)}
+          />
+        );
+      })}
+      {multi && (
+        <ContinuePill
+          enabled={picked.length >= min}
+          label={t('flow.continue')}
+          onClick={() => {
+            if (flowStore.getState().answer(q.id, picked)) flowStore.getState().next();
+          }}
+        />
+      )}
+    </group>
+  );
+}
+
+function Pair({ q, answers }: { q: Question; answers: Answers }) {
+  const { t } = useTranslation();
+  const rtl = useUi((s) => s.lang) === 'fa';
+  const choose = useAdvance(q.id);
+  const [rightArt, leftArt] = PAIR_ART[q.id] ?? ['minimal', 'layered'];
+  const sides = [
+    { id: 'right', art: rightArt, offset: 0.82 },
+    { id: 'left', art: leftArt, offset: -0.82 },
+  ] as const;
+  const sample = t('flow.sampleImage');
+  return (
+    <group>
+      {sides.map((side) => {
+        const label = t(`questions.${q.id}.options.${side.id}`);
+        return (
+          <GlassPanel
+            key={side.id}
+            label={`pair:${side.id}`}
+            w={1.5}
+            h={1.4}
+            selected={answers[q.id] === side.id}
+            // the "right" image is always on the viewer's right (RTL reading start)
+            at={{ angle: A, radius: R, y: BODY_Y - 0.02, offset: rtl ? side.offset : -side.offset }}
+            deps={[label, side.art, sample]}
+            onClick={() => choose(side.id)}
+            draw={(g, W, H, s) => drawPictureCard(g, W, H, side.art, label, sample, s.hot || s.sel)}
+          />
+        );
+      })}
+      <GlassPanel
+        label="pair:both"
+        w={1.8}
+        h={0.42}
+        bare
+        at={{ angle: A, radius: R - 0.05, y: CONTINUE_Y }}
+        deps={[t, answers[q.id]]}
+        onClick={() => choose('both')}
+        draw={(g, W, H, s) =>
+          pill(g, t(`questions.${q.id}.options.both`), W / 2, H / 2, W * 0.9, answers[q.id] === 'both' || s.hot, s.hot ? 70 : 64, 28)
+        }
+      />
+    </group>
+  );
+}
+
+function drawPictureCard(g: G, W: number, H: number, art: string, label: string, sample: string, hot: boolean) {
+  const pad = 40;
+  const ih = H * 0.66;
+  g.save();
+  roundRect(g, pad, pad, W - 2 * pad, ih, 18);
+  g.clip();
+  drawArt(art, g, pad, pad, W - 2 * pad, ih);
+  g.restore();
+  // "sample image" tag
+  g.fillStyle = 'rgba(20,16,12,0.65)';
+  roundRect(g, pad + 10, pad + 10, 150, 36, 18);
+  g.fill();
+  fitText(g, sample, pad + 85, pad + 35, 20, C.ivory, false, 140);
+  fitText(g, label, W / 2, H * 0.855, 34, hot ? C.accent : C.white, true, W - 60);
+}
+
+function Palette({ q, answers }: { q: Question & { options: readonly PaletteId[] }; answers: Answers }) {
+  const { t } = useTranslation();
+  const rtl = useUi((s) => s.lang) === 'fa';
+  const choose = useAdvance(q.id);
+  const offsets = rowOffsets(q.options.length, 0.9, 0.08, rtl);
+  return (
+    <group>
+      {q.options.map((p, k) => {
+        const label = t(`palettes.${p}`);
+        return (
+          <GlassPanel
+            key={p}
+            label={`palette:${p}`}
+            w={0.9}
+            h={1.05}
+            selected={answers[q.id] === p}
+            at={{ angle: A, radius: R, y: BODY_Y, offset: offsets[k] }}
+            deps={[label]}
+            onClick={() => choose(p)}
+            draw={(g, W, H, s) => {
+              const pad = 42;
+              const colors = PALETTES[p];
+              const sw = (W - 2 * pad) / colors.length;
+              g.save();
+              roundRect(g, pad, pad, W - 2 * pad, H * 0.62, 16);
+              g.clip();
+              colors.forEach((c, i) => {
+                g.fillStyle = c;
+                g.fillRect(pad + i * sw, pad, sw + 1, H * 0.62);
+              });
+              g.restore();
+              fitText(g, label, W / 2, H * 0.86, 30, s.hot || s.sel ? C.accent : C.white, true, W - 50);
+            }}
+          />
+        );
+      })}
+    </group>
+  );
+}
+
+// ------------------------------------------------------------------ counters (B1)
+
+function Counters({ q, answers }: { q: CountersQuestion; answers: Answers }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const rtl = lang === 'fa';
+  const init = answers[q.id] as CountersValue | undefined;
+  const [v, setV] = useState<CountersValue>(init ?? { counts: { adults: 1 }, toggles: {} });
+  const total = q.counters.reduce((s, c) => s + (v.counts[c] ?? 0), 0);
+
+  const W = 2.5 * 260;
+  const H = 1.42 * 260;
+  const rowH = H * 0.15;
+  const regions: Region[] = [];
+  const btnR = 26;
+  const xMinus = rtl ? 90 : W - 210;
+  const xPlus = rtl ? 210 : W - 90;
+  q.counters.forEach((c, i) => {
+    const cy = H * 0.14 + i * rowH;
+    const n = v.counts[c] ?? 0;
+    regions.push({ id: `-:${c}`, x: xMinus - 34, y: cy - 34, w: 68, h: 68, enabled: n > 0 });
+    regions.push({ id: `+:${c}`, x: xPlus - 34, y: cy - 34, w: 68, h: 68, enabled: n < q.maxEach });
+  });
+  q.toggles.forEach((tg, i) => {
+    const cx = W * (rtl ? 0.72 - i * 0.44 : 0.28 + i * 0.44);
+    regions.push({ id: `t:${tg}`, x: cx - W * 0.2, y: H * 0.8 - 34, w: W * 0.4, h: 68 });
+  });
+
+  const onRegion = (id: string) => {
+    const [kind, key] = id.split(':') as [string, string];
+    setV((p) => {
+      if (kind === 't') return { ...p, toggles: { ...p.toggles, [key]: !p.toggles[key] } };
+      const n = p.counts[key] ?? 0;
+      const next = kind === '+' ? Math.min(q.maxEach, n + 1) : Math.max(0, n - 1);
+      return { ...p, counts: { ...p.counts, [key]: next } };
+    });
+  };
+
+  return (
+    <group>
+      <GlassPanel
+        label="counters"
+        w={2.5}
+        h={1.42}
+        at={{ angle: A, radius: R, y: BODY_Y - 0.04 }}
+        regions={regions}
+        onRegionClick={onRegion}
+        deps={[v, lang, t]}
+        draw={(g, Wp, Hp, s) => {
+          q.counters.forEach((c, i) => {
+            const cy = Hp * 0.14 + i * rowH;
+            const n = v.counts[c] ?? 0;
+            textStart(g, t(`questions.${q.id}.counters.${c}`), rtl ? Wp - 70 : 70, cy + 12, 32, C.white, true, Wp * 0.5);
+            roundButton(g, xMinus, cy, btnR, '−', n > 0, s.hotRegion === `-:${c}`);
+            text(g, formatNumber(n, lang), (xMinus + xPlus) / 2, cy + 13, 36, n > 0 ? C.accent : C.dim, true);
+            roundButton(g, xPlus, cy, btnR, '+', n < q.maxEach, s.hotRegion === `+:${c}`);
+          });
+          q.toggles.forEach((tg, i) => {
+            const cx = Wp * (rtl ? 0.72 - i * 0.44 : 0.28 + i * 0.44);
+            const on = !!v.toggles[tg];
+            pill(g, `${on ? '✓ ' : ''}${t(`questions.${q.id}.toggles.${tg}`)}`, cx, Hp * 0.8, Wp * 0.4, on || s.hotRegion === `t:${tg}`, 60, 26);
+          });
+          if (total === 0) text(g, t('experience.counters.atLeastOne'), Wp / 2, Hp * 0.95, 22, C.accentSoft);
+        }}
+      />
+      <ContinuePill
+        enabled={total > 0}
+        label={t('flow.continue')}
+        onClick={() => {
+          if (flowStore.getState().answer(q.id, v)) flowStore.getState().next();
+        }}
+      />
+    </group>
+  );
+}
+
+// ------------------------------------------------------------------ points split (D1)
+
+function Points({ q, answers }: { q: PointsQuestion; answers: Answers }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const rtl = lang === 'fa';
+  const init = answers[q.id] as PointsValue | undefined;
+  const [v, setV] = useState<PointsValue>(init ?? Object.fromEntries(q.items.map((i) => [i, 0])));
+  const used = q.items.reduce((s, i) => s + (v[i] ?? 0), 0);
+  const left = q.total - used;
+
+  const W = 2.5 * 260;
+  const H = 1.42 * 260;
+  const rowH = H * 0.17;
+  const xMinus = rtl ? 90 : W - 250;
+  const xPlus = rtl ? 250 : W - 90;
+  const regions: Region[] = [];
+  q.items.forEach((it, i) => {
+    const cy = H * 0.15 + i * rowH;
+    regions.push({ id: `-:${it}`, x: xMinus - 34, y: cy - 34, w: 68, h: 68, enabled: (v[it] ?? 0) > 0 });
+    regions.push({ id: `+:${it}`, x: xPlus - 34, y: cy - 34, w: 68, h: 68, enabled: left > 0 });
+  });
+
+  return (
+    <group>
+      <GlassPanel
+        label="points"
+        w={2.5}
+        h={1.42}
+        at={{ angle: A, radius: R, y: BODY_Y - 0.04 }}
+        regions={regions}
+        onRegionClick={(id) => {
+          const [kind, key] = id.split(':') as [string, string];
+          setV((p) => {
+            const n = p[key] ?? 0;
+            const usedNow = q.items.reduce((s, i) => s + (p[i] ?? 0), 0);
+            if (kind === '+' && usedNow >= q.total) return p;
+            return { ...p, [key]: kind === '+' ? n + 1 : Math.max(0, n - 1) };
+          });
+        }}
+        deps={[v, lang, t]}
+        draw={(g, Wp, Hp, s) => {
+          q.items.forEach((it, i) => {
+            const cy = Hp * 0.15 + i * rowH;
+            const n = v[it] ?? 0;
+            textStart(g, t(`questions.${q.id}.items.${it}`), rtl ? Wp - 70 : 70, cy + 12, 30, C.white, true, Wp * 0.48);
+            roundButton(g, xMinus, cy, 26, '−', n > 0, s.hotRegion === `-:${it}`);
+            // bar of points
+            const bx = Math.min(xMinus, xPlus) + 40;
+            const bw = Math.abs(xPlus - xMinus) - 80;
+            g.fillStyle = 'rgba(255,255,255,0.1)';
+            roundRect(g, bx, cy - 10, bw, 20, 10);
+            g.fill();
+            if (n > 0) {
+              g.fillStyle = C.accent;
+              const fw = (bw * n) / q.total;
+              roundRect(g, rtl ? bx + bw - fw : bx, cy - 10, fw, 20, 10);
+              g.fill();
+            }
+            text(g, formatNumber(n, lang), (xMinus + xPlus) / 2, cy - 18, 26, C.white, true);
+            roundButton(g, xPlus, cy, 26, '+', left > 0, s.hotRegion === `+:${it}`);
+          });
+          text(g, t('flow.pointsLeft', { left: formatNumber(left, lang) }), Wp / 2, Hp * 0.9, 30, left === 0 ? C.accent : C.accentSoft, true);
+        }}
+      />
+      <ContinuePill
+        enabled={left === 0}
+        label={t('flow.continue')}
+        onClick={() => {
+          if (flowStore.getState().answer(q.id, v)) flowStore.getState().next();
+        }}
+      />
+    </group>
+  );
+}
+
+// ------------------------------------------------------------------ location (A5)
+
+function Location({ answers }: { answers: Answers }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const rtl = lang === 'fa';
+  const choose = useAdvance('A5');
+  const current = answers.A5 as LocationValue | undefined;
+  const kindUi = useUi((s) => s.locationKind);
+  const kind = kindUi ?? current?.kind ?? null;
+  const setKind = (k: 'tehran' | 'province' | null) => useUi.getState().set({ locationKind: k });
+
+  if (!kind) {
+    const offsets = rowOffsets(2, 1.4, 0.1, rtl);
+    return (
+      <group>
+        {(['tehran', 'province'] as const).map((k, i) => {
+          const label = t(`questions.A5.options.${k}`);
+          return (
+            <GlassPanel
+              key={k}
+              label={`option:${k}`}
+              w={1.4}
+              h={0.74}
+              at={{ angle: A, radius: R, y: BODY_Y, offset: offsets[i] }}
+              deps={[label]}
+              onClick={() => setKind(k)}
+              draw={(g, W, H, s) => paragraph(g, label, W / 2, H / 2, 40, s.hot ? C.accent : C.white, true, W - 60)}
+            />
+          );
+        })}
+      </group>
+    );
+  }
+
+  const change = (
+    <GlassPanel
+      label="location-change"
+      w={1.0}
+      h={0.36}
+      bare
+      at={{ angle: A, radius: R - 0.05, y: CONTINUE_Y }}
+      deps={[t]}
+      onClick={() => setKind(null)}
+      draw={(g, W, H, s) => pill(g, t('experience.location.change'), W / 2, H / 2, W * 0.86, s.hot, 56, 26)}
+    />
+  );
+
+  if (kind === 'province') {
+    return (
+      <group>
+        <TypedValue q={{ id: 'A5', section: 'A', type: 'location' }} answers={answers} />
+        {change}
+      </group>
+    );
+  }
+
+  // Tehran: 22 districts as a 2 × 11 grid on one panel
+  const W = 3.0 * 260;
+  const H = 1.25 * 260;
+  const cols = 11;
+  const cellW = (W - 80) / cols;
+  const regions: Region[] = Array.from({ length: 22 }, (_, i) => {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    const x = rtl ? W - 40 - (c + 1) * cellW : 40 + c * cellW;
+    return { id: String(i + 1), x: x + 4, y: H * 0.36 + r * H * 0.3, w: cellW - 8, h: H * 0.24 };
+  });
+  const selected = current?.kind === 'tehran' ? String(current.district) : null;
+  return (
+    <group>
+      <GlassPanel
+        label="districts"
+        w={3.0}
+        h={1.25}
+        at={{ angle: A, radius: R, y: BODY_Y + 0.05 }}
+        regions={regions}
+        onRegionClick={(id) => choose({ kind: 'tehran', district: Number(id) })}
+        deps={[selected, lang, t]}
+        draw={(g, Wp, Hp, s) => {
+          text(g, t('experience.location.district'), Wp / 2, Hp * 0.22, 32, C.white, true);
+          regions.forEach((r) => {
+            const on = r.id === selected || r.id === s.hotRegion;
+            roundRect(g, r.x, r.y, r.w, r.h, 16);
+            g.fillStyle = on ? C.accent : 'rgba(255,255,255,0.07)';
+            g.fill();
+            g.lineWidth = 2;
+            g.strokeStyle = C.border;
+            g.stroke();
+            text(g, formatNumber(Number(r.id), lang), r.x + r.w / 2, r.y + r.h * 0.66, 30, on ? C.ink : C.white, true);
+          });
+        }}
+      />
+      {change}
+    </group>
+  );
+}
+
+// ------------------------------------------------------------------ typed values (number / text / province)
+
+function TypedValue({ q, answers }: { q: Question; answers: Answers }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const draft = useUi((s) => s.draft);
+  const stored = answers[q.id];
+  let shown = draft;
+  if (!shown && stored !== undefined) {
+    if (typeof stored === 'number') shown = formatNumber(stored, lang);
+    else if (typeof stored === 'string') shown = stored;
+    else if ((stored as LocationValue).kind === 'province') {
+      const l = stored as Extract<LocationValue, { kind: 'province' }>;
+      shown = `${l.province}، ${l.city}`;
+    }
+  }
+  const hint =
+    q.type === 'number' ? t('experience.input.numberHint') : q.type === 'location' ? t('experience.location.provinceTitle') : t('experience.input.textHint');
+  return (
+    <GlassPanel
+      label="typed-value"
+      w={2.8}
+      h={1.05}
+      at={{ angle: A, radius: R, y: BODY_Y }}
+      deps={[shown, hint]}
+      draw={(g, W, H) => {
+        text(g, hint, W / 2, H * 0.3, 30, '#E5DCCF');
+        const has = shown.trim().length > 0;
+        const v = !has ? '…' : q.type === 'text' ? `«${shown}»` : shown;
+        paragraph(g, v, W / 2, H * 0.66, 52, has ? C.white : C.dim, true, W - 80, 2);
+      }}
+    />
+  );
+}

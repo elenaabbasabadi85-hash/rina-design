@@ -1,5 +1,20 @@
 @import 'tailwindcss';
 
+/* Vazirmatn is self-hosted: Google Fonts can be blocked in Iran, and the 3D panels
+   draw text on canvas, which needs the font loaded before the first paint. */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/vazirmatn-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/vazirmatn-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
 /* Tailwind utilities (bg-accent, text-ink, …) resolve to the runtime --rd-* tokens. */
 @theme inline {
   --font-fa: 'Vazirmatn', system-ui, sans-serif;

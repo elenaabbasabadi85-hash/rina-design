@@ -76,10 +76,17 @@ export function currentQuestion(s: Pick<FlowState, 'answers' | 'step' | 'stage'>
   return s.stage === 'questions' ? visibleQuestions(s.answers)[s.step] : undefined;
 }
 
+/**
+ * Until the client has answered the branching questions, count steps as for a typical
+ * home interior job — otherwise the first screen would say "step 1 of 6".
+ */
+const TYPICAL: Answers = { A1: 'interior_design', A2: 'apartment', A3: ['whole_unit'], A6: 'built' };
+
 export function progress(s: Pick<FlowState, 'answers' | 'step'>): Progress | undefined {
   const qs = visibleQuestions(s.answers);
   const q = qs[s.step];
-  return q ? { section: q.section, step: s.step + 1, total: qs.length } : undefined;
+  const expected = visibleQuestions({ ...TYPICAL, ...s.answers }).length;
+  return q ? { section: q.section, step: s.step + 1, total: Math.max(qs.length, expected) } : undefined;
 }
 
 // ------------------------------------------------------------------ storage
