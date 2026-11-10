@@ -7,12 +7,14 @@ import { PERSONAS } from '../../config/personas';
 import { selectPortfolio } from '../../config/portfolio';
 import { isComplete } from '../../config/questions';
 import { flowStore, useFlow } from '../../experience/flow';
-import { useUi } from '../../experience/uiStore';
+import { ROOM, useUi } from '../../experience/uiStore';
+import { galleryButtonAngles, galleryFrames, toLocal, WALL_FRAME } from '../atrium/gallery';
+import { stationRotation } from '../atrium/stops';
 import { formatNumber } from '../../i18n/format';
 import { drawArt } from '../ui3d/art';
 import { C, canvasDirection, fitText, font, pill, roundRect, swatches, text, wrapLines, type G } from '../ui3d/canvas2d';
 import { GlassPanel } from '../ui3d/GlassPanel';
-import { PANEL_RADIUS } from '../ui3d/place';
+import { PANEL_RADIUS, placement } from '../ui3d/place';
 import { BRIEF_ANGLE, BRIEF_CARD, FRAME, PORTFOLIO_ANGLE, PORTFOLIO_FRAMES } from './portfolioLayout';
 
 const R = PANEL_RADIUS;
@@ -73,7 +75,7 @@ export function BriefStation() {
           draw={(g, W, H, s) => pill(g, t('experience.portfolio.toEstimate'), W / 2, H / 2, W * 0.9, true, s.hot ? 66 : 60, 28)}
         />
       )}
-      <PortfolioWall brief={brief} />
+      {ROOM === 'atrium' ? <GalleryWall brief={brief} /> : <PortfolioWall brief={brief} />}
     </group>
   );
 }
@@ -141,6 +143,106 @@ function PortfolioWall({ brief }: { brief: DesignBrief | null }) {
       )}
     </group>
   );
+}
+
+// ------------------------------------------------------------------ atrium: portfolio on the ramp wall (s5)
+
+/** Same items, zoom and buttons as the classic wall, but hung on the real ramp wall of the s5 panorama. */
+function GalleryWall({ brief }: { brief: DesignBrief | null }) {
+  const { t } = useTranslation();
+  const [page, setPage] = useState(0);
+  const rtl = useUi((s) => s.lang) === 'fa';
+  const items = selectPortfolio(brief?.persona, brief?.branch, page);
+  const note = t('experience.portfolio.sampleNote');
+  const tint = brief ? PALETTES[brief.palette.chosen ?? brief.palette.suggested] : null;
+
+  // the brief station group is turned onto s5; frames are placed in world space, so undo that turn
+  const poses = useMemo(() => {
+    const rot = stationRotation('brief', 4);
+    const frames = galleryFrames(rtl).map((p) => toLocal(p, rot));
+    const a = galleryButtonAngles();
+    const button = (angle: number) => toLocal(placement({ angle, radius: 2.8, y: 1.05 }), rot);
+    // reading-start side (right in RTL) gets "back to brief", as in the classic wall
+    return { frames, start: button(rtl ? a.right : a.left), end: button(rtl ? a.left : a.right) };
+  }, [rtl]);
+
+  return (
+    <group>
+      {items.map((it, i) => {
+        const name = t(`experience.portfolio.items.${it.id}`);
+        return (
+          <GlassPanel
+            key={`${i}:${it.id}`}
+            label={`frame:${i}`}
+            w={WALL_FRAME.w}
+            h={WALL_FRAME.h}
+            pxPerM={480}
+            bare
+            pose={poses.frames[i]}
+            deps={[it.id, name, note, tint]}
+            onClick={() => useUi.getState().setZoom({ index: i, level: 2 })}
+            draw={(g, W, H, s) => drawWallFrame(g, W, H, it.art, name, note, s.hot, tint)}
+          />
+        );
+      })}
+      <GlassPanel
+        label="portfolio-more"
+        w={0.8}
+        h={0.24}
+        pxPerM={420}
+        bare
+        pose={poses.end}
+        deps={[t]}
+        onClick={() => setPage((p) => p + 1)}
+        draw={(g, W, H, s) => pill(g, t('experience.portfolio.more'), W / 2, H / 2, W * 0.9, s.hot, 72, 30)}
+      />
+      {brief && (
+        <GlassPanel
+          label="back-to-brief"
+          w={0.8}
+          h={0.24}
+          pxPerM={420}
+          bare
+          pose={poses.start}
+          deps={[t]}
+          onClick={() => useUi.getState().goView('brief')}
+          draw={(g, W, H, s) => pill(g, t('experience.portfolio.backToBrief'), W / 2, H / 2, W * 0.9, true, s.hot ? 78 : 72, 30)}
+        />
+      )}
+    </group>
+  );
+}
+
+/** Opaque gallery frame: walnut border, ivory mat, artwork and name (covers the painted frame below it). */
+function drawWallFrame(g: G, W: number, H: number, art: string, name: string, note: string, hot: boolean, tint: readonly string[] | null) {
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#2A211B';
+  g.fillRect(0, 0, W, H);
+  g.lineWidth = hot ? 10 : 4;
+  g.strokeStyle = hot ? C.accent : 'rgba(200,164,106,0.55)';
+  g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, W - g.lineWidth, H - g.lineWidth);
+  const b = 26;
+  g.fillStyle = '#EFE9DF';
+  g.fillRect(b, b, W - 2 * b, H - 2 * b);
+  const pad = 54;
+  const ih = H * 0.66;
+  g.save();
+  g.beginPath();
+  g.rect(pad, pad, W - 2 * pad, ih);
+  g.clip();
+  drawArt(art, g, pad, pad, W - 2 * pad, ih);
+  if (tint) {
+    g.globalAlpha = 0.16;
+    g.fillStyle = tint[1]!;
+    g.fillRect(pad, pad, W - 2 * pad, ih);
+    g.globalAlpha = 1;
+  }
+  g.restore();
+  g.fillStyle = 'rgba(20,16,12,0.7)';
+  roundRect(g, pad + 12, pad + 12, 230, 48, 24);
+  g.fill();
+  fitText(g, note, pad + 127, pad + 45, 27, C.ivory, false, 210);
+  fitText(g, name, W / 2, pad + ih + (H - b - pad - ih) / 2 + 17, 46, hot ? '#8A6A3A' : '#2A211B', true, W - 2 * pad);
 }
 
 function drawFrame(g: G, W: number, H: number, art: string, name: string, note: string, hot: boolean, tint: readonly string[] | null) {

@@ -1,4 +1,5 @@
 import { themes } from '../../theme/themes';
+import { ROOM } from '../../experience/uiStore';
 
 /** 2D canvas drawing helpers for the glass panels (CanvasTexture). Pixel units. */
 
@@ -128,6 +129,9 @@ export function textStart(g: G, s: string, xStart: number, y: number, size: numb
 }
 
 /** Pill button. Filled = primary (brass), outline = secondary. */
+/** Outline buttons get a dark glass backing in the bright atrium; the classic room stays as it was. */
+const OUTLINE_BACKING = ROOM === 'atrium';
+
 export function pill(g: G, label: string, cx: number, cy: number, w: number, filled: boolean, h = 62, size = 30) {
   roundRect(g, cx - w / 2, cy - h / 2, w, h, h / 2);
   if (filled) {
@@ -135,6 +139,11 @@ export function pill(g: G, label: string, cx: number, cy: number, w: number, fil
     g.fill();
     fitText(g, label, cx, cy + size * 0.35, size, C.ink, true, w - 24);
   } else {
+    if (OUTLINE_BACKING) {
+      // atrium: the bright white space needs a dark glass behind secondary buttons (same tone as panels)
+      g.fillStyle = C.panel;
+      g.fill();
+    }
     g.lineWidth = 3;
     g.strokeStyle = C.accent;
     g.stroke();

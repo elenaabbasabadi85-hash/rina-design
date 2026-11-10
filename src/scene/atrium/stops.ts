@@ -1,5 +1,6 @@
 import type { SectionId } from '../../config/questions';
 import type { View } from '../../experience/uiStore';
+import { GALLERY_STOP, galleryView } from './gallery';
 
 /**
  * Guggenheim-style atrium (RINA-PLAN-v3 §7): six stops on the spiral ramp, one
@@ -9,23 +10,33 @@ import type { View } from '../../experience/uiStore';
 export interface Stop {
   id: 's1' | 's2' | 's3' | 's4' | 's5' | 's6';
   b: readonly [number, number, number];
-  /** Direction the stop faces (towards the atrium centre), in `placement` degrees. Camera yaw = −angle. */
+  /** Direction from the stop towards the atrium centre, in `placement` degrees (camera yaw = −angle). */
   angle: number;
+  /**
+   * Turn (degrees, + = viewer's right) from the centre to where the panels sit, so they stand against the
+   * white wall / open air instead of the tree trunk; the tree stays at the edge of the frame. Picked per stop
+   * from the panoramas (RINA-PLAN-v3 §7 polish).
+   */
+  offset: number;
+  /** Extra camera pitch (degrees, up) so the walnut handrail takes less of the bottom of the screen */
+  pitch: number;
 }
 
 const RAW: Omit<Stop, 'angle'>[] = [
-  { id: 's1', b: [0.0, -4.4, 1.6] }, // welcome, beside the tree
-  { id: 's2', b: [2.287, -7.038, 3.965] }, // section A
-  { id: 's3', b: [-4.35, 5.987, 6.33] }, // section B
-  { id: 's4', b: [5.987, -4.35, 8.695] }, // sections C + D
-  { id: 's5', b: [-5.987, 4.35, 10.845] }, // brief + portfolio
-  { id: 's6', b: [4.35, -5.987, 12.78] }, // estimate + form (top balcony)
+  { id: 's1', b: [0.0, -4.4, 1.6], offset: 0, pitch: 0 }, // welcome, beside the tree
+  { id: 's2', b: [2.287, -7.038, 3.965], offset: 25, pitch: 4 }, // section A — open floor and wall on the right
+  { id: 's3', b: [-4.35, 5.987, 6.33], offset: -25, pitch: 4 }, // section B — plain wall on the left
+  { id: 's4', b: [5.987, -4.35, 8.695], offset: 25, pitch: 4 }, // sections C + D — wall on the right
+  { id: 's5', b: [-5.987, 4.35, 10.845], offset: -45, pitch: 4 }, // brief (densest text) fully on the white wall; portfolio on the ramp wall
+  { id: 's6', b: [4.35, -5.987, 12.78], offset: 25, pitch: 4 }, // estimate + form (top balcony)
 ];
 
 /** yaw = atan2(−bx, −by): face the atrium centre. */
 export const stopAngle = (b: readonly number[]) => (Math.atan2(-b[0]!, -b[1]!) * 180) / Math.PI + 0; // + 0: no −0 for s1
 
 export const STOPS: readonly Stop[] = RAW.map((s) => ({ ...s, angle: stopAngle(s.b) }));
+/** Where a stop's panels stand (degrees): towards the centre, turned by the stop's offset. */
+export const panelAngle = (stop: number) => STOPS[stop]!.angle + STOPS[stop]!.offset;
 export const STOP_COUNT = STOPS.length;
 export const panoUrl = (i: number) => `/scene/atrium/pano-${STOPS[i]!.id}.jpg`;
 
@@ -71,12 +82,19 @@ export const STATION_OF: Record<View, 'welcome' | 'questions' | 'brief' | 'estim
  * `placement` puts angle a at (sin a, −cos a); rotation.y = θ maps angle a → a − θ.
  */
 export function stationRotation(station: 'welcome' | 'questions' | 'brief' | 'estimate', stop: number): number {
-  return ((CLASSIC_ANGLE[station] - STOPS[stop]!.angle) * Math.PI) / 180;
+  return ((CLASSIC_ANGLE[station] - panelAngle(stop)) * Math.PI) / 180;
 }
 
-/** Angle (degrees) the camera faces for a view at a stop; the portfolio keeps its 40° offset from the brief. */
+/** Angle (degrees) the camera faces for a view at a stop. The portfolio hangs on the ramp wall at s5 (gallery.ts). */
 export function atriumViewAngle(view: View, stop: number): number {
-  return CLASSIC_ANGLE[view] - CLASSIC_ANGLE[STATION_OF[view]] + STOPS[stop]!.angle;
+  if (view === 'portfolio' && stop === GALLERY_STOP) return galleryView().angle;
+  return CLASSIC_ANGLE[view] - CLASSIC_ANGLE[STATION_OF[view]] + panelAngle(stop);
+}
+
+/** Camera pitch (radians) for a view at a stop, before look-up / drag. */
+export function atriumViewPitch(view: View, stop: number): number {
+  if (view === 'portfolio' && stop === GALLERY_STOP) return galleryView().pitch;
+  return ((STOPS[stop]!.pitch) * Math.PI) / 180;
 }
 
 /** Panoramas kept in memory at a stop: previous, current and next (§7, ~45 MB GPU each on the Surface). */

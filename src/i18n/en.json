@@ -84,6 +84,7 @@
   },
   "flow": {
     "stepOf": "Step {{step}} of {{total}}",
+    "sectionStepOf": "Section {{section}} of {{sections}}   •   Question {{step}} of {{total}}",
     "back": "Back",
     "continue": "Continue",
     "skip": "Skip",

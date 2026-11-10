@@ -91,6 +91,34 @@ export function progress(s: Pick<FlowState, 'answers' | 'step'>): Progress | und
   return q ? { section: q.section, step: s.step + 1, total: Math.max(qs.length, expected) } : undefined;
 }
 
+export const SECTION_ORDER: readonly SectionId[] = ['A', 'B', 'C', 'D'];
+
+export interface SectionProgress {
+  section: SectionId;
+  /** 1-based position of the section among the four */
+  sectionIndex: number;
+  sections: number;
+  /** 1-based question number inside the section */
+  step: number;
+  total: number;
+}
+
+/** "Section N of 4 • question X of Y" — counted per section (same typical-job estimate as progress()). */
+export function sectionProgress(s: Pick<FlowState, 'answers' | 'step'>): SectionProgress | undefined {
+  const qs = visibleQuestions(s.answers);
+  const q = qs[s.step];
+  if (!q) return undefined;
+  const inSection = (list: Question[]) => list.filter((x) => x.section === q.section).length;
+  const total = Math.max(inSection(qs), inSection(visibleQuestions({ ...TYPICAL, ...s.answers })));
+  return {
+    section: q.section,
+    sectionIndex: SECTION_ORDER.indexOf(q.section) + 1,
+    sections: SECTION_ORDER.length,
+    step: inSection(qs.slice(0, s.step)) + 1,
+    total,
+  };
+}
+
 // ------------------------------------------------------------------ storage
 
 const memory = new Map<string, string>();
