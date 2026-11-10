@@ -1,8 +1,10 @@
 /**
  * Plays one scenario through the real 3D UI (canvas clicks, typing, form) and saves screenshots.
- * Usage: npm run walk -- [baseUrl] [scenarioIndex]
- *   baseUrl defaults to http://localhost:4173 (npm run preview)
- * Uses system Edge (Playwright's Chromium download is geo-blocked here) with SwiftShader WebGL.
+ * Usage: npm run walk -- [baseUrl] [scenarioIndex] [atrium|classic]
+ *   baseUrl defaults to http://localhost:4173 (npm run preview); room defaults to the atrium
+ *   Atrium: also saves one screenshot per stop (stop-s1 … stop-s6) and the look-up view.
+ * Uses system Edge (Playwright's Chromium download is geo-blocked here) on the real GPU (D3D11; on the
+ * Surface that is the target HD 620). WALK_GL=swiftshader falls back to CPU WebGL (~1 fps, slow but works anywhere).
  */
 import { chromium, type Page } from 'playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -13,17 +15,22 @@ type LocationValue = { kind: 'tehran'; district: number } | { kind: 'province'; 
 type PointsValue = Record<string, number>;
 type FlowState = { stage: string; answers: Answers; step: number; tier?: string };
 
-const [base = 'http://localhost:4173', idx = '0'] = process.argv.slice(2);
+const [base = 'http://localhost:4173', idx = '0', room = 'atrium'] = process.argv.slice(2);
+const ATRIUM = room !== 'classic';
 const scenarios = JSON.parse(readFileSync('tests/scenarios.json', 'utf8')) as { name: string; answers: Answers; expect: { persona: string } }[];
 const sc = scenarios[Number(idx)]!;
-const OUT = `screenshots/walk-s${Number(idx) + 1}`;
+const OUT = `screenshots/walk-s${Number(idx) + 1}${ATRIUM ? '' : '-classic'}`;
 mkdirSync(OUT, { recursive: true });
 
 const fa = (n: number) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Pt = { x: number; y: number } | null;
 
-const browser = await chromium.launch({ channel: 'msedge', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const SWIFT = process.env.WALK_GL === 'swiftshader';
+const browser = await chromium.launch({
+  channel: 'msedge',
+  args: SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
+});
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
 const page = await context.newPage();
 const errors: string[] = [];
@@ -39,9 +46,28 @@ async function screenOf(label: string, u = 0.5, v = 0.5): Promise<Pt> {
   return page.evaluate(([l, uu, vv]) => (globalThis as any).__rina.screenOf(l, uu, vv), [label, u, v] as const);
 }
 
+/** Atrium: wait until the walk between stops has finished (panels are hidden while walking). */
+async function idle() {
+  if (!ATRIUM) return;
+  await page.waitForFunction(() => !(globalThis as any).__rina.atrium.getState().walking, null, { timeout: 20000 });
+}
+
+/** Screenshot of each atrium stop, the first time the client stands there. */
+const stopsTaken = new Set<string>();
+async function stopShot(note = '') {
+  if (!ATRIUM) return;
+  await idle();
+  const id = (await page.evaluate(() => 's' + ((globalThis as any).__rina.atrium.getState().shown + 1))) as string;
+  if (stopsTaken.has(id)) return;
+  stopsTaken.add(id);
+  await shot(`stop-${id}${note ? '-' + note : ''}`);
+}
+
 /** Click a point on a 3D panel (re-projects after moving the mouse, in case the camera moved). */
 async function click(label: string, u = 0.5, v = 0.5) {
   let p: Pt = null;
+  await idle();
+  for (let wait = 0; !(p = await screenOf(label, u, v)) && wait < 40; wait++) await sleep(150); // station may still be arriving
   for (let i = 0; i < 3; i++) {
     p = await screenOf(label, u, v);
     if (!p) throw new Error(`panel not found: ${label}`);
@@ -56,16 +82,25 @@ async function click(label: string, u = 0.5, v = 0.5) {
 const shotTaken = new Set<string>();
 async function shot(name: string) {
   await sleep(400);
-  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await page.screenshot({ path: `${OUT}/${name}.png`, timeout: SWIFT ? 180000 : 30000 });
   console.log(`  📸 ${name}`);
 }
 
 console.log(`▶ ${sc.name}`);
-await page.goto(`${base}/?debug#space`, { waitUntil: 'networkidle' });
+await page.goto(`${base}/?debug${ATRIUM ? '' : '&room=classic'}#space`, { waitUntil: 'networkidle' });
 await page.waitForFunction(() => (globalThis as any).__rina?.screenOf && (globalThis as any).__rina.ui.getState().panoReady && (globalThis as any).__rina.ui.getState().fontsReady, null, { timeout: 30000 });
 await page.evaluate(() => sessionStorage.clear());
 await sleep(1500);
 await shot('01-welcome');
+await stopShot('welcome');
+if (ATRIUM) {
+  // look up: oculus and the tree crown
+  await page.getByRole('button', { name: /نگاه به بالا|Look up/ }).click();
+  await sleep(2500);
+  await shot('stop-s1-lookup');
+  await page.getByRole('button', { name: /نگاه به بالا|Look up/ }).click();
+  await sleep(2000);
+}
 
 await click('start');
 await sleep(1500);
@@ -75,6 +110,7 @@ for (let guard = 0; guard < 60; guard++) {
   if (s.stage !== 'questions') break;
   const q = (await page.evaluate(() => (globalThis as any).__rina.current())) as { id: string; type: string; optional?: boolean };
   const want = sc.answers[q.id];
+  await stopShot(q.id);
   if (!shotTaken.has(q.type)) {
     shotTaken.add(q.type);
     await shot(`q-${q.type}-${q.id}`);
@@ -162,6 +198,7 @@ const s = await state();
 console.log(`  stage: ${s.stage}`);
 if (s.stage !== 'brief') throw new Error(`expected brief, got ${s.stage}`);
 await sleep(1500);
+await stopShot('brief');
 await shot('10-brief');
 
 await click('see-portfolio');
@@ -177,6 +214,7 @@ await click('back-to-brief');
 await sleep(1600);
 await click('to-estimate');
 await sleep(1800);
+await stopShot('estimate');
 await shot('12-estimate');
 await click('tier:luxury');
 await sleep(300);
@@ -193,6 +231,10 @@ await page.getByRole('button', { name: /^ارسال$|^Send$/ }).click();
 await sleep(400);
 await shot('15-done');
 const end = await state();
+if (ATRIUM && stopsTaken.size !== 6) {
+  console.log(`  stops seen: ${[...stopsTaken].join(', ')}`);
+  process.exitCode = 1;
+}
 console.log(`  final stage: ${end.stage}`);
 
 await browser.close();

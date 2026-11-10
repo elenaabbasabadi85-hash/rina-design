@@ -5,6 +5,16 @@ import { create } from 'zustand';
  * The flow itself (answers, stage, step) lives in src/flow/store.ts.
  */
 
+/**
+ * Which space the experience runs in. The atrium (RINA-PLAN-v3 §7) is the default;
+ * the earlier round room stays available, unchanged, behind `?room=classic`.
+ */
+export type RoomId = 'atrium' | 'classic';
+export function roomFromSearch(search: string): RoomId {
+  return new URLSearchParams(search).get('room') === 'classic' ? 'classic' : 'atrium';
+}
+export const ROOM: RoomId = typeof location === 'undefined' ? 'atrium' : roomFromSearch(location.search);
+
 export type View = 'welcome' | 'questions' | 'brief' | 'portfolio' | 'estimate';
 
 export const VIEW_YAW: Record<View, number> = { welcome: 0, questions: 90, portfolio: 140, brief: 180, estimate: 270 };
@@ -51,8 +61,10 @@ interface UiState {
   locationKind: 'tehran' | 'province' | null;
   /** Live value of the HTML text/number input, mirrored on the 3D panel */
   draft: string;
+  /** Atrium only: section stop (1–3) picked in the station bar while not answering that section */
+  navStop: number | null;
   set: (p: Partial<UiState>) => void;
-  goView: (v: View) => void;
+  goView: (v: View, navStop?: number) => void;
   setZoom: (z: Zoom | null) => void;
 }
 
@@ -68,7 +80,8 @@ export const useUi = create<UiState>((set) => ({
   muted: readMuted(),
   locationKind: null,
   draft: '',
+  navStop: null,
   set: (p) => set(p),
-  goView: (view) => set({ view, lookUp: false, zoom: null }),
+  goView: (view, navStop) => set({ view, lookUp: false, zoom: null, navStop: navStop ?? null }),
   setZoom: (zoom) => set({ zoom: zoom ? { ...zoom, level: clampZoom(zoom.level) } : null }),
 }));

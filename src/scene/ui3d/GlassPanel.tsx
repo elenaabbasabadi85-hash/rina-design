@@ -1,7 +1,8 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DependencyList } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DependencyList } from 'react';
 import * as THREE from 'three';
 import { useUi } from '../../experience/uiStore';
+import { StationActive } from '../atrium/StationGroup';
 import { glass, type G } from './canvas2d';
 import { placement, type Placement } from './place';
 
@@ -47,6 +48,8 @@ export interface GlassPanelProps {
 }
 
 const CLICK_SLOP_PX = 6;
+const meshRaycast = THREE.Mesh.prototype.raycast;
+const noRaycast = () => undefined;
 
 export function GlassPanel({
   w,
@@ -70,6 +73,8 @@ export function GlassPanel({
   const group = useRef<THREE.Group>(null);
   const phase = useMemo(() => Math.random() * 6, []);
   const interactive = !!onClick || !!onRegionClick;
+  // hidden atrium stations stay mounted (no texture rebuild on arrival) but must not catch clicks
+  const active = useContext(StationActive);
 
   const { canvas, ctx, texture } = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -124,6 +129,7 @@ export function GlassPanel({
     <group ref={group} position={base.position} quaternion={base.quaternion}>
       <mesh
         userData={{ label }}
+        raycast={active ? meshRaycast : noRaycast}
         onPointerOver={
           interactive
             ? (e) => {
