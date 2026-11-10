@@ -5,7 +5,7 @@ import type { Axis } from '../src/config/axes';
 import { BRIEF_MAX_LINES, BRIEF_MIN_LINES } from '../src/config/briefRules';
 import type { PersonaId, QualityTier } from '../src/config/personas';
 import { isComplete, type Answers, type PointsValue } from '../src/config/questions';
-import { SAMPLE_RATE_TABLE } from '../src/config/sampleRates';
+import { SAMPLE_RATE_TABLE } from '../src/config/rates';
 import { estimate, estimateInputFromAnswers, suggestQualityTier } from '../src/estimate/engine';
 import scenarios from './scenarios.json';
 

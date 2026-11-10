@@ -7,7 +7,7 @@
  * Surface that is the target HD 620). WALK_GL=swiftshader falls back to CPU WebGL (~1 fps, slow but works anywhere).
  */
 import { chromium, type Page } from 'playwright';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 type Answers = Record<string, unknown>;
 type CountersValue = { counts: Record<string, number>; toggles: Record<string, boolean> };
@@ -88,6 +88,7 @@ async function shot(name: string) {
 
 console.log(`▶ ${sc.name}`);
 await page.goto(`${base}/?debug${ATRIUM ? '' : '&room=classic'}#space`, { waitUntil: 'networkidle' });
+await page.evaluate(() => localStorage.removeItem('rina.leads'));
 await page.waitForFunction(() => (globalThis as any).__rina?.screenOf && (globalThis as any).__rina.ui.getState().panoReady && (globalThis as any).__rina.ui.getState().fontsReady, null, { timeout: 30000 });
 await page.evaluate(() => sessionStorage.clear());
 await sleep(1500);
@@ -228,8 +229,28 @@ await page.getByLabel(/نام و نام خانوادگی|Full name/).fill('ال�
 await page.getByLabel(/شماره موبایل|Mobile number/).fill('۰۹۱۲۱۲۳۴۵۶۷');
 await page.getByRole('checkbox').check();
 await page.getByRole('button', { name: /^ارسال$|^Send$/ }).click();
+// phase 3: no database / email — the request is saved in localStorage and the manager email is previewed
+await page.getByRole('dialog', { name: /پیش‌نمایش ایمیل مدیر|Manager email preview/ }).waitFor({ timeout: 10000 });
+await page.getByText(/نسخه نمایشی: ایمیل ارسال نشد|Demo version: email not sent/).waitFor();
+await sleep(600);
+await shot('15-email-preview');
+{
+  // the whole email (the preview scrolls inside its frame): full-height image + the HTML itself
+  const html = (await page.locator('iframe[srcdoc]').getAttribute('srcdoc'))!;
+  writeFileSync(`${OUT}/15b-manager-email.html`, html);
+  const mail = await context.newPage();
+  await mail.setViewportSize({ width: 700, height: 900 });
+  await mail.setContent(html);
+  await mail.screenshot({ path: `${OUT}/15b-manager-email.png`, fullPage: true });
+  await mail.close();
+  console.log('  📸 15b-manager-email (full)');
+}
+const stored = (await page.evaluate("JSON.parse(localStorage.getItem('rina.leads') || '[]')")) as { contact: { name: string; mobile: string } }[];
+console.log(`  stored leads: ${stored.length} (${stored[0]?.contact.name}, ${stored[0]?.contact.mobile})`);
+if (stored.length !== 1 || stored[0]!.contact.mobile !== '09121234567') throw new Error('lead not stored in localStorage');
+await page.getByRole('button', { name: /^ادامه$|^Continue$/ }).click();
 await sleep(400);
-await shot('15-done');
+await shot('16-done');
 const end = await state();
 if (ATRIUM && stopsTaken.size !== 6) {
   console.log(`  stops seen: ${[...stopsTaken].join(', ')}`);

@@ -3,8 +3,8 @@ import type { DurationBand, RateRow, RateTable } from '../estimate/engine';
 /**
  * SAMPLE rates — the office's worksheet (rina-design-rates-worksheet.md) is still empty.
  * Same numbers as public/demo. Every row is is_sample=true, so the UI shows
- * «نسخه نمایشی: نرخ‌ها نمونه‌اند». Phase 3 seeds the database from this file;
- * real rates replace it once the worksheet is filled in.
+ * «نسخه نمایشی: نرخ‌ها نمونه‌اند». No database in this period (RINA-PLAN-v3 §2): this file is the
+ * rate table; real rates replace it once the worksheet is filled in (phase 5 adds in-browser editing).
  */
 
 const tiers = (

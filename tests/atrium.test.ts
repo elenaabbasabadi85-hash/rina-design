@@ -63,10 +63,10 @@ describe('atrium stops (RINA-PLAN-v3 §7)', () => {
     expect(fwd.multiplyScalar(4.3).distanceTo(p.setY(0))).toBeLessThan(1e-9);
   });
 
-  it('s2–s6 panels turn off the tree (20–25°; the s5 brief 40–45° onto the white wall); s1 still faces it', () => {
+  it('s2–s6 panels turn off the tree (20–25°; the s5 brief 65° onto the white wall); s1 still faces it', () => {
     expect(STOPS[0]!.offset).toBe(0);
     for (const s of STOPS.slice(1)) {
-      const [lo, hi] = s.id === 's5' ? [40, 45] : [20, 25];
+      const [lo, hi] = s.id === 's5' ? [60, 65] : [20, 25];
       expect(Math.abs(s.offset)).toSatisfy((d: number) => d >= lo && d <= hi);
     }
     expect(atriumViewAngle('brief', 4)).toBeCloseTo(panelAngle(4));

@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { isValidAnswer, visibleQuestions, type LocationValue, type NumberQuestion, type Question } from '../config/questions';
 import { currentQuestion } from '../flow/store';
 import { formatNumber } from '../i18n/format';
+import { EmailPreview } from '../email/EmailPreview';
+import { buildManagerEmail, type ManagerEmail } from '../email/managerEmail';
+import { leadStore } from '../lead/leadStore';
 import { validateLead, type Lead, type LeadField } from '../lead/validate';
 import { parseLocalizedNumber } from '../lib/digits';
 import { SECTION_STOP, STOPS } from '../scene/atrium/stops';
@@ -18,8 +21,6 @@ const btn = 'min-h-11 rounded-full px-4 text-sm transition-colors focus-visible:
 const btnPrimary = `${btn} bg-accent font-bold text-plaque hover:bg-accent-soft`;
 const btnGhost = `${btn} border border-white/30 text-white hover:border-accent`;
 
-/** Requests the office has not received yet (phase 3 sends them to api/leads). Memory only. */
-export const pendingLeads: Lead[] = [];
 
 export function Overlays({ onExit }: { onExit: () => void }) {
   return (
@@ -366,6 +367,10 @@ function FormDialog() {
   const [f, setF] = useState({ name: '', mobile: '', email: '', bestTime: 'any', notes: '', consent: false });
   const [errors, setErrors] = useState<Partial<Record<LeadField, true>>>({});
   const [sentName, setSentName] = useState('');
+  // phase 3 (no database, no email service): the saved request and the email the manager would get
+  const [sent, setSent] = useState<{ email: ManagerEmail; persisted: boolean } | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
   const firstField = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -379,13 +384,23 @@ function FormDialog() {
     if (flowStore.getState().stage === 'form') flowStore.getState().back();
   };
 
-  const send = (e: FormEvent) => {
+  const send = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const r = validateLead({ ...f, bestTime: f.bestTime as Lead['bestTime'], consent: f.consent as true });
     if (!r.ok) return setErrors(r.errors);
-    pendingLeads.push(r.lead);
-    setSentName(r.lead.name);
-    flowStore.getState().goTo('done');
+    setBusy(true);
+    try {
+      const flow = flowStore.getState();
+      const saved = await leadStore.save({ lang, contact: r.lead, answers: flow.answers, tier: est?.tier ?? flow.tier, estimate: est?.result ?? null });
+      // the manager always reads Persian
+      setSent({ email: buildManagerEmail(saved.lead, i18n.getFixedT('fa')), persisted: saved.persisted });
+      setPreview(true);
+      setSentName(r.lead.name);
+      flowStore.getState().goTo('done');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const loc = answers.A5 as LocationValue | undefined;
@@ -410,6 +425,7 @@ function FormDialog() {
   const label = 'mt-3 mb-1 block text-xs text-white/75';
   const err = (k: LeadField) => (errors[k] ? <p className="mt-1 text-xs text-[#ffd7a8]">{t(`experience.form.errors.${k}`)}</p> : null);
   const done = stage === 'done';
+  if (done && sent && preview) return <EmailPreview email={sent.email} persisted={sent.persisted} onContinue={() => setPreview(false)} />;
 
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-[rgba(10,8,6,0.4)] p-3" onKeyDown={(e) => e.key === 'Escape' && close()}>
@@ -421,12 +437,19 @@ function FormDialog() {
             </h2>
             <p className="mb-3 text-sm leading-7 text-white/85">{t('experience.form.doneBody', { name: sentName })}</p>
             <p className="mb-4 text-xs text-white/60">{t('experience.form.offlineNote')}</p>
-            <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnPrimary}>
-              {t('experience.form.close')}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnPrimary}>
+                {t('experience.form.close')}
+              </button>
+              {sent && (
+                <button type="button" onClick={() => setPreview(true)} className={btnGhost}>
+                  {t('experience.form.previewEmail')}
+                </button>
+              )}
+            </div>
           </>
         ) : (
-          <form onSubmit={send} noValidate>
+          <form onSubmit={(e) => void send(e)} noValidate aria-busy={busy}>
             <h2 id="lead-title" className="text-xl font-bold">
               {t('experience.form.title')}
             </h2>

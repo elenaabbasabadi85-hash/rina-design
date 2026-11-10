@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_RATE_TABLE } from '../src/config/sampleRates';
+import { SAMPLE_RATE_TABLE } from '../src/config/rates';
 import {
   estimate,
   estimateInputFromAnswers,
