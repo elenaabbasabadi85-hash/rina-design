@@ -447,6 +447,10 @@ function FormDialog() {
                 </button>
               )}
             </div>
+            {/* Class scenario (RINA-PLAN-v3 phase 5): client submits → the office opens /admin and sees it */}
+            <a href="/admin" target="_blank" rel="noopener" className="mt-4 inline-block text-xs text-white/60 underline-offset-4 hover:text-accent hover:underline">
+              {t('experience.form.openAdmin')} ↗
+            </a>
           </>
         ) : (
           <form onSubmit={(e) => void send(e)} noValidate aria-busy={busy}>

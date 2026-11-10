@@ -2,14 +2,28 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HeroLines } from './HeroLines';
 import { LangToggle } from './LangToggle';
+import { isAdminPath } from './routes';
 
 // The 3D experience is a separate chunk so the host page stays light.
 const Experience = lazy(() => import('../experience/Experience'));
+// Demo admin panel (phase 5): its own chunk, never loaded by visitors of the site.
+const AdminApp = lazy(() => import('../admin/AdminApp'));
 
 /** `#space` in the URL opens the experience directly (shareable link, tests). */
 const HASH = '#space';
 
 export function App() {
+  if (typeof location !== 'undefined' && isAdminPath(location.pathname)) {
+    return (
+      <Suspense fallback={<div className="min-h-full bg-page" aria-busy="true" />}>
+        <AdminApp />
+      </Suspense>
+    );
+  }
+  return <HostPage />;
+}
+
+function HostPage() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(() => typeof location !== 'undefined' && location.hash === HASH);
 

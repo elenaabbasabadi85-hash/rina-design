@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QualityTier } from '../../config/personas';
 import type { PointsValue } from '../../config/questions';
-import { SAMPLE_RATE_TABLE } from '../../config/rates';
+import { useRateTable } from '../../config/rateStore';
 import { estimate, estimateInputFromAnswers, suggestQualityTier, type EstimateResult } from '../../estimate/engine';
 import { flowStore, useFlow } from '../../experience/flow';
 import { useUi } from '../../experience/uiStore';
@@ -20,15 +20,16 @@ export function useEstimate() {
   const brief = useBrief();
   const answers = useFlow((s) => s.answers);
   const chosenTier = useFlow((s) => s.tier);
+  const rates = useRateTable(); // sample table + edits from the demo admin panel
   return useMemo(() => {
     if (!brief) return null;
     const priorities = (answers.D1 ?? answers.D1F) as PointsValue | undefined;
     const suggested = suggestQualityTier(brief.persona, priorities, brief.branch);
     const tier = chosenTier ?? suggested;
     const input = estimateInputFromAnswers(answers, tier);
-    const result: EstimateResult = input ? estimate(input, SAMPLE_RATE_TABLE) : { status: 'unavailable', reason: 'invalid_quantity' };
+    const result: EstimateResult = input ? estimate(input, rates) : { status: 'unavailable', reason: 'invalid_quantity' };
     return { brief, suggested, tier, result };
-  }, [brief, answers, chosenTier]);
+  }, [brief, answers, chosenTier, rates]);
 }
 
 export function EstimateStation() {

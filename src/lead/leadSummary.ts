@@ -1,0 +1,154 @@
+import { buildBrief } from '../brief/buildBrief';
+import { PALETTES } from '../config/palettes';
+import { isComplete, type Answers, type CountersValue, type LocationValue } from '../config/questions';
+import type { EstimateResult } from '../estimate/engine';
+import { formatNumber } from '../i18n/format';
+import type { StoredLead } from './leadStore';
+
+/**
+ * Everything the office needs to know about one request, as plain Persian strings
+ * (contact, project, full brief, estimate). One source for the manager email (phase 3),
+ * the admin request page and the CSV export (phase 5), so the three never disagree.
+ * Values are NOT escaped: each renderer escapes for its own output.
+ */
+
+/** i18next's t (fixed to Persian by the caller) */
+export type Translate = (key: string, options?: Record<string, unknown>) => unknown;
+
+export interface BriefSummary {
+  personaId: string;
+  persona: string;
+  subtitle: string;
+  percent: number;
+  /** e.g. "brief.match" with the percent filled in */
+  match: string;
+  /** "also close to …", only when the runner-up scored */
+  alsoClose?: string;
+  lines: { need: string; suggestion: string }[];
+  flags: string[];
+  materials: string[];
+  palette: { colors: readonly string[]; name: string; suggested: boolean };
+}
+
+export interface EstimateSummary {
+  /** "۴۵۰ تا ۶۰۰ میلیون تومان" */
+  range: string;
+  tier: string;
+  quantity: string;
+  coefficient: string;
+  time: string;
+  isSample: boolean;
+}
+
+export interface LeadSummary {
+  subject: string;
+  work: string;
+  /** Persian calendar, Tehran time */
+  when: string;
+  contact: { name: string; mobile: string; mobileFa: string; email?: string; bestTime: string; notes?: string };
+  /** [label, value]; empty values already dropped */
+  project: [string, string][];
+  /** null if the questionnaire was not completed */
+  brief: BriefSummary | null;
+  freeText?: string;
+  /** null = no estimate (rate missing, quantity invalid…) */
+  estimate: EstimateSummary | null;
+}
+
+const n = (v: number) => formatNumber(v, 'fa');
+export const faDigits = (v: string) => v.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!);
+
+export const formatWhen = (iso: string) =>
+  new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Tehran' }).format(new Date(iso));
+
+function projectRows(a: Answers, s: (k: string, o?: Record<string, unknown>) => string): [string, string][] {
+  const opt = (id: string) => (a[id] === undefined ? '' : s(`questions.${id}.options.${String(a[id])}`));
+  const rows: [string, string][] = [
+    [s('email.fields.work'), opt('A1')],
+    [s('email.fields.property'), opt('A2')],
+    [s('email.fields.spaces'), Array.isArray(a.A3) ? (a.A3 as string[]).map((v) => s(`questions.A3.options.${v}`)).join('، ') : ''],
+  ];
+  if (typeof a.A4 === 'number') rows.push([s('email.fields.area'), `${n(a.A4)} ${s('units.m2')}`]);
+  if (typeof a.A4L === 'number') rows.push([s('email.fields.landArea'), `${n(a.A4L)} ${s('units.m2')}`]);
+  if (typeof a.A4F === 'number') rows.push([s('email.fields.floors'), `${n(a.A4F)} ${s('units.floor')}`]);
+  if (typeof a.A4W === 'number') rows.push([s('email.fields.width'), `${n(a.A4W)} ${s('units.m')}`]);
+  const loc = a.A5 as LocationValue | undefined;
+  if (loc) rows.push([s('email.fields.location'), loc.kind === 'tehran' ? s('experience.form.tehranDistrict', { d: n(loc.district) }) : `${loc.province}، ${loc.city}`]);
+  rows.push([s('email.fields.condition'), [opt('A6'), opt('A6AGE')].filter(Boolean).join(' — ')]);
+  rows.push([s('email.fields.occupied'), opt('A7')]);
+  rows.push([s('email.fields.start'), opt('A8')]);
+  rows.push([s('email.fields.decision'), opt('A9')]);
+  const household = a.B1 as CountersValue | undefined;
+  if (household?.counts) {
+    const parts = Object.entries(household.counts)
+      .filter(([, c]) => c > 0)
+      .map(([k, c]) => `${s(`questions.B1.counters.${k}`)}: ${n(c)}`);
+    const toggles = Object.entries(household.toggles ?? {})
+      .filter(([, on]) => on)
+      .map(([k]) => s(`questions.B1.toggles.${k}`));
+    rows.push([s('email.fields.household'), [...parts, ...toggles].join('، ')]);
+  }
+  return rows.filter(([, v]) => v);
+}
+
+export function summarizeEstimate(est: EstimateResult | null, t: Translate): EstimateSummary | null {
+  if (est?.status !== 'ok') return null;
+  const s = (k: string, o?: Record<string, unknown>) => String(t(k, o));
+  return {
+    range: s('experience.estimateCard.millionRange', { min: n(est.cost.min / 1e6), max: n(est.cost.max / 1e6) }),
+    tier: s(`estimate.tiers.${est.tier}`),
+    quantity: `${n(est.quantity)} ${s(`units.${est.unit}`)}`,
+    coefficient: `× ${n(est.coefficient)}`,
+    time: est.weeks ? s('estimate.weeks', { min: n(est.weeks.min), max: n(est.weeks.max) }) : s('experience.estimateCard.noTime'),
+    isSample: est.isSample,
+  };
+}
+
+export function summarizeLead(lead: StoredLead, t: Translate): LeadSummary {
+  const s = (k: string, o?: Record<string, unknown>) => String(t(k, o));
+  const a = lead.answers;
+  const c = lead.contact;
+  const work = a.A1 ? s(`questions.A1.options.${String(a.A1)}`) : '';
+
+  let brief: BriefSummary | null = null;
+  if (isComplete(a)) {
+    const b = buildBrief(a);
+    const [top, second] = b.matches;
+    const materials = t(b.materialsKey, { returnObjects: true });
+    const chosen = b.palette.chosen;
+    const paletteId = chosen ?? b.palette.suggested;
+    brief = {
+      personaId: top!.id,
+      persona: s(`personas.${top!.id}.name`),
+      subtitle: s(`personas.${top!.id}.subtitle`),
+      percent: top!.percent,
+      match: s('brief.match', { percent: n(top!.percent) }),
+      alsoClose:
+        second && second.percent > 0
+          ? s('experience.briefCard.alsoClose', { name: s(`personas.${second.id}.name`), percent: `${n(second.percent)}٪` })
+          : undefined,
+      lines: b.lines.map((l) => ({ need: s(l.needKey), suggestion: s(l.suggestionKey) })),
+      flags: b.flags.map((f) => s(`brief.flags.${f}`)),
+      materials: Array.isArray(materials) ? materials.map(String) : [],
+      palette: { colors: PALETTES[paletteId], name: s(`palettes.${paletteId}`), suggested: !chosen },
+    };
+  }
+
+  return {
+    subject: s('email.subject', { name: c.name, work }),
+    work,
+    when: formatWhen(lead.createdAt),
+    contact: {
+      name: c.name,
+      mobile: c.mobile,
+      mobileFa: faDigits(c.mobile),
+      email: c.email || undefined,
+      bestTime: s(`experience.form.times.${c.bestTime}`),
+      notes: c.notes?.trim() || undefined,
+    },
+    project: projectRows(a, s),
+    brief,
+    freeText: typeof a.D2 === 'string' && a.D2.trim() ? a.D2.trim() : undefined,
+    estimate: summarizeEstimate(lead.estimate, t),
+  };
+}

@@ -8,7 +8,18 @@ import type { ManagerEmail } from './managerEmail';
  * inside a fully sandboxed iframe (no scripts, no navigation, styles isolated).
  * Reused by the demo admin panel in phase 5.
  */
-export function EmailPreview({ email, persisted, onContinue }: { email: ManagerEmail; persisted: boolean; onContinue: () => void }) {
+export function EmailPreview({
+  email,
+  persisted,
+  onContinue,
+  continueLabel,
+}: {
+  email: ManagerEmail;
+  persisted: boolean;
+  onContinue: () => void;
+  /** default «ادامه»; the admin panel says «بستن» */
+  continueLabel?: string;
+}) {
   const { t } = useTranslation();
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus(), []);
@@ -30,7 +41,7 @@ export function EmailPreview({ email, persisted, onContinue }: { email: ManagerE
             </h2>
           </div>
           <button ref={button} type="button" onClick={onContinue} className="min-h-11 rounded-full bg-accent px-6 text-sm font-bold text-plaque hover:bg-accent-soft">
-            {t('email.preview.continue')}
+            {continueLabel ?? t('email.preview.continue')}
           </button>
         </div>
         <p className="text-sm leading-7 text-white/80">{t('email.preview.intro')}</p>

@@ -824,7 +824,8 @@
         "estimate": "Estimate"
       },
       "tehranDistrict": "Tehran, district {{d}}",
-      "previewEmail": "View manager email"
+      "previewEmail": "View manager email",
+      "openAdmin": "Open the admin panel (demo)"
     },
     "fps": "fps",
     "questions": {
