@@ -926,7 +926,7 @@
     "noneLeft": "The client removed every item.",
     "source": {
       "claude": "Analysed with Claude",
-      "keywords": "Keyword analysis (without Claude)"
+      "keywords": "Keyword analysis"
     }
   }
 }

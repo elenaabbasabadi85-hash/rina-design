@@ -37,6 +37,9 @@ const browser = await chromium.launch({
 });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
 const page = await context.newPage();
+/** The keyword analysis is the main path: the page must not call api/analyze-text (no VITE_ANALYZE_API) */
+let analyzeCalls = 0;
+page.on('request', (r) => void (r.url().includes('/api/analyze-text') && analyzeCalls++));
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -214,7 +217,8 @@ await stopShot('brief');
   await chips.getByRole('listitem').first().waitFor({ timeout: 25000 });
   const a = (await analysis())!;
   const total = await chips.getByRole('listitem').count();
-  console.log(`  free-text analysis: source = ${a.source}, ${total} chip(s)`);
+  console.log(`  free-text analysis: source = ${a.source}, ${total} chip(s), api calls = ${analyzeCalls}`);
+  if (a.source !== 'keywords' || analyzeCalls !== 0) throw new Error('expected the keyword analysis with no call to api/analyze-text');
   if (!a.result.adjustments.length) throw new Error('the free text produced no axis chips');
   await shot('10-brief'); // the brief with its chips
   await chips.screenshot({ path: `${OUT}/10a-brief-chips.png` });
