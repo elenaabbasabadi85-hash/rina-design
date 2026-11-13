@@ -1,5 +1,6 @@
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { analysisFor, sanitizeText, toInsights, type TextAnalysis } from '../analysis/contract';
 import type { QualityTier } from '../config/personas';
 import {
   isComplete,
@@ -49,6 +50,11 @@ export interface FlowState {
   step: number;
   /** Quality tier picked by the client at the estimate station (undefined = use suggestion) */
   tier: QualityTier | undefined;
+  /**
+   * Analysis of the free text D2 (phase 4): chips the client can remove. It belongs to one exact
+   * text — read it through analysisOf(), which ignores an analysis of an older text.
+   */
+  analysis: TextAnalysis | undefined;
 
   start(): void;
   /** Stores a valid answer for a visible question. Returns false (and stores nothing) if invalid. */
@@ -62,6 +68,12 @@ export interface FlowState {
   jumpBack(step: number): boolean;
   goTo(stage: Exclude<Stage, 'welcome' | 'questions'>): boolean;
   setTier(tier: QualityTier): void;
+  /** Stores the analysis of the current D2 text. Returns false (and stores nothing) if it is for another text. */
+  setAnalysis(analysis: TextAnalysis): boolean;
+  /** The client removes one chip («برداشت من»); scores are recomputed from what is left. */
+  removeInsight(id: string): boolean;
+  /** Brings back every removed chip */
+  restoreInsights(): void;
   reset(): void;
 }
 
@@ -119,6 +131,11 @@ export function sectionProgress(s: Pick<FlowState, 'answers' | 'step'>): Section
   };
 }
 
+/** The analysis of the text the client actually has in D2 now, re-validated — or undefined. */
+export function analysisOf(s: Pick<FlowState, 'answers' | 'analysis'>): TextAnalysis | undefined {
+  return analysisFor(s.answers.D2, s.analysis);
+}
+
 // ------------------------------------------------------------------ storage
 
 const memory = new Map<string, string>();
@@ -149,7 +166,13 @@ const safeSessionStorage: StateStorage = {
 // ------------------------------------------------------------------ store
 
 const ORDER: Stage[] = ['welcome', 'questions', 'brief', 'estimate', 'form', 'done'];
-const initial = { stage: 'welcome' as Stage, answers: {} as Answers, step: 0, tier: undefined as QualityTier | undefined };
+const initial = {
+  stage: 'welcome' as Stage,
+  answers: {} as Answers,
+  step: 0,
+  tier: undefined as QualityTier | undefined,
+  analysis: undefined as TextAnalysis | undefined,
+};
 
 export interface FlowStoreOptions {
   /** Receives anonymous events (phase 3 posts them to api/events) */
@@ -261,6 +284,26 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
         set({ tier });
       },
 
+      setAnalysis(analysis) {
+        const text = sanitizeText(get().answers.D2);
+        const checked = analysisFor(text, { ...analysis, removed: [] });
+        if (!checked) return false;
+        set({ analysis: checked });
+        return true;
+      },
+
+      removeInsight(id) {
+        const a = analysisOf(get());
+        if (!a || a.removed.includes(id) || !toInsights(a.result).some((i) => i.id === id)) return false;
+        set({ analysis: { ...a, removed: [...a.removed, id] } });
+        return true;
+      },
+
+      restoreInsights() {
+        const a = analysisOf(get());
+        if (a?.removed.length) set({ analysis: { ...a, removed: [] } });
+      },
+
       reset() {
         set({ ...initial });
         emit({ name: 'stage_enter', stage: 'welcome' });
@@ -273,7 +316,7 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
     persist(creator, {
       name: 'rina.flow.v1',
       storage: createJSONStorage(() => safeSessionStorage),
-      partialize: (s) => ({ stage: s.stage, answers: s.answers, step: s.step, tier: s.tier }) as unknown as FlowState,
+      partialize: (s) => ({ stage: s.stage, answers: s.answers, step: s.step, tier: s.tier, analysis: s.analysis }) as unknown as FlowState,
     }),
   );
 }

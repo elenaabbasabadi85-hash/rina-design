@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { analysisFor, sanitizeText, toInsights } from '../analysis/contract';
 import { isValidAnswer, visibleQuestions, type LocationValue, type NumberQuestion, type Question } from '../config/questions';
-import { currentQuestion } from '../flow/store';
+import { analysisOf, currentQuestion } from '../flow/store';
 import { formatNumber } from '../i18n/format';
 import { EmailPreview } from '../email/EmailPreview';
 import { buildManagerEmail, type ManagerEmail } from '../email/managerEmail';
 import { leadStore } from '../lead/leadStore';
+import { insightText } from '../lead/leadSummary';
 import { validateLead, type Lead, type LeadField } from '../lead/validate';
 import { parseLocalizedNumber } from '../lib/digits';
 import { SECTION_STOP, STOPS } from '../scene/atrium/stops';
 import { useBrief } from '../scene/stations/BriefStation';
 import { useEstimate } from '../scene/stations/EstimateStation';
+import { useAnalysisStatus } from './analysis';
 import { music } from './audio';
 import { flowStore, useFlow } from './flow';
 import { questionStopOf, useTargetStop } from './atrium';
@@ -29,6 +32,7 @@ export function Overlays({ onExit }: { onExit: () => void }) {
       {ROOM === 'classic' ? <Nav /> : <AtriumNav />}
       <BackButton />
       <InputBar />
+      <InsightChips />
       <ZoomControls />
       <FormDialog />
       <Loader />
@@ -62,6 +66,82 @@ function TopBar({ onExit }: { onExit: () => void }) {
         </button>
       </div>
     </>
+  );
+}
+
+// ------------------------------------------------------------------ free-text chips on the brief
+
+/**
+ * «برداشت من از متن شما» (RINA-PLAN-v3 §4 item 4, PRD FR-11): what was understood from the free
+ * text D2, as chips above the brief. Each chip is a quote of the client's own words; removing one
+ * takes its effect out of the brief at once. HTML rather than a 3D panel, so every chip is a real
+ * button (keyboard, screen reader, touch) in both rooms.
+ */
+function InsightChips() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'fa';
+  const view = useUi((s) => s.view);
+  const stage = useFlow((s) => s.stage);
+  const d2 = useFlow((s) => s.answers.D2);
+  const stored = useFlow((s) => s.analysis);
+  const pending = useAnalysisStatus((s) => s.pending);
+  const analysis = useMemo(() => analysisFor(d2, stored), [d2, stored]);
+  const box = useRef<HTMLElement>(null);
+
+  if (view !== 'brief' || stage === 'welcome' || stage === 'questions') return null;
+  const all = analysis ? toInsights(analysis.result) : [];
+  const reading = !analysis && pending && !!sanitizeText(d2);
+  if (!all.length && !reading) return null;
+  const shown = all.filter((i) => !analysis!.removed.includes(i.id));
+  const removed = all.length - shown.length;
+  const flow = flowStore.getState();
+
+  return (
+    <section
+      ref={box}
+      tabIndex={-1}
+      aria-label={t('insights.title')}
+      data-testid="insights"
+      className={`${glass} fixed top-16 left-1/2 z-10 max-h-[30vh] w-[min(820px,94vw)] -translate-x-1/2 overflow-auto rounded-2xl px-4 py-3 text-white outline-none`}
+    >
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-sm font-bold text-accent">{t('insights.title')}</h2>
+        {!reading && shown.length > 0 && <p className="text-xs text-white/70">{t('insights.hint')}</p>}
+        {removed > 0 && (
+          // in the header row, not under the chips: the box must not grow down over the brief's title
+          <button type="button" onClick={() => flow.restoreInsights()} className="ms-auto min-h-6 text-xs text-accent-soft underline-offset-4 hover:underline">
+            {t('insights.restore', { n: formatNumber(removed, lang) })}
+          </button>
+        )}
+      </div>
+      {reading ? (
+        <p role="status" className="text-sm text-white/85">
+          {t('insights.loading')}
+        </p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {shown.map((i) => {
+            const text = insightText(i, t);
+            return (
+              <li key={i.id} className="inline-flex items-center rounded-full border border-[rgba(200,164,106,0.6)] bg-[rgba(20,16,12,0.55)] py-0.5 ps-3 pe-0.5 text-[13px]">
+                <span>{text}</span>
+                <button
+                  type="button"
+                  aria-label={t('insights.remove', { text })}
+                  onClick={() => {
+                    flow.removeInsight(i.id);
+                    box.current?.focus(); // the chip is gone: keep keyboard focus in the group
+                  }}
+                  className="ms-1 flex size-9 items-center justify-center rounded-full text-base text-white/80 hover:bg-white/15 hover:text-white"
+                >
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -392,7 +472,14 @@ function FormDialog() {
     setBusy(true);
     try {
       const flow = flowStore.getState();
-      const saved = await leadStore.save({ lang, contact: r.lead, answers: flow.answers, tier: est?.tier ?? flow.tier, estimate: est?.result ?? null });
+      const saved = await leadStore.save({
+        lang,
+        contact: r.lead,
+        answers: flow.answers,
+        tier: est?.tier ?? flow.tier,
+        estimate: est?.result ?? null,
+        analysis: analysisOf(flow), // chips as the client left them (the office's trace)
+      });
       // the manager always reads Persian
       setSent({ email: buildManagerEmail(saved.lead, i18n.getFixedT('fa')), persisted: saved.persisted });
       setPreview(true);

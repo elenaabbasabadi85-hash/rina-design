@@ -1,3 +1,4 @@
+import type { TextAnalysis } from '../analysis/contract';
 import type { QualityTier } from '../config/personas';
 import type { Answers } from '../config/questions';
 import type { EstimateResult } from '../estimate/engine';
@@ -20,6 +21,8 @@ export interface StoredLead {
   tier: QualityTier | undefined;
   /** Estimate as the client saw it (kept even if the office later edits the rates) */
   estimate: EstimateResult | null;
+  /** Free-text analysis as the client left it: source, chips, and which ones they removed (the office's trace) */
+  analysis?: TextAnalysis;
   /** Always true in this period: nothing was sent anywhere */
   demo: true;
 }

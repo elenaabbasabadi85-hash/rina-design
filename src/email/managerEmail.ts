@@ -97,6 +97,20 @@ export function buildManagerEmail(lead: StoredLead, t: Translate): ManagerEmail 
     ? `<blockquote style="margin:14px 0 0 0;padding:10px 14px;background:#F7F2EA;border-right:3px solid ${ACCENT};font-size:14px;color:${INK}"><div style="font-size:12px;color:${MUTED};margin-bottom:4px">${escapeHtml(s('email.clientText'))}</div>${escapeHtml(sum.freeText)}</blockquote>`
     : '';
 
+  // ---- what was understood from the free text (kept chips, then the ones the client removed)
+  let insightsHtml = '';
+  if (sum.insights?.items.length) {
+    const kept = sum.insights.items.filter((i) => !i.removed);
+    const removed = sum.insights.items.filter((i) => i.removed);
+    const chip = (text: string) =>
+      `<span style="display:inline-block;border:1px solid ${LINE};background:#FBF8F3;color:${INK};border-radius:12px;padding:2px 10px;margin:2px 0 2px 4px;font-size:13px">${escapeHtml(text)}</span>`;
+    insightsHtml = `<div style="margin:14px 0 0 0">
+      <div style="font-size:13px;font-weight:bold;color:${INK};margin-bottom:4px">${escapeHtml(s('insights.office'))} <span style="font-weight:normal;color:${MUTED};font-size:12px">· ${escapeHtml(s(`insights.source.${sum.insights.source}`))}</span></div>
+      ${kept.length ? kept.map((i) => chip(i.text)).join('') : `<span style="font-size:13px;color:${MUTED}">${escapeHtml(s('insights.noneLeft'))}</span>`}
+      ${removed.length ? `<div style="margin-top:6px;font-size:12px;color:${MUTED}">${escapeHtml(s('insights.removedByClient'))}: ${removed.map((i) => `<span style="text-decoration:line-through">${escapeHtml(i.text)}</span>`).join('، ')}</div>` : ''}
+    </div>`;
+  }
+
   // ---- estimate
   const est = sum.estimate;
   let estimateHtml = `<p style="margin:0;font-size:14px;color:${INK}">${escapeHtml(s('estimate.unavailable'))}</p>`;
@@ -128,7 +142,7 @@ export function buildManagerEmail(lead: StoredLead, t: Translate): ManagerEmail 
   </td></tr>
   ${section(s('email.contact'), table(contactRows) + callButton)}
   ${section(s('email.project'), table(sum.project.map(([k, v]) => row(k, escapeHtml(v))).join('')))}
-  ${section(s('brief.title'), briefHtml + freeText)}
+  ${section(s('brief.title'), briefHtml + freeText + insightsHtml)}
   ${section(s('estimate.title'), estimateHtml)}
   <tr><td style="padding:22px 28px;color:${MUTED};font-size:12px;border-top:1px solid ${LINE}">${escapeHtml(s('email.footer', { time: sum.when, id: lead.id }))}</td></tr>
 </table>

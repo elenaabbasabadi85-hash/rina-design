@@ -214,6 +214,26 @@ function LeadDetail({ lead, sum, onBack }: { lead: StoredLead; sum: LeadSummary;
             {sum.freeText}
           </blockquote>
         )}
+        {sum.insights && sum.insights.items.length > 0 && (
+          <div className="mt-4" data-testid="lead-insights">
+            <p className="mb-2 text-sm font-bold">
+              {t('insights.office')} <span className="text-xs font-normal text-ink-muted">· {t(`insights.source.${sum.insights.source}`)}</span>
+            </p>
+            <ul className="flex flex-wrap gap-2">
+              {sum.insights.items.map((i) => (
+                <li
+                  key={i.id}
+                  title={i.removed ? t('insights.removedByClient') : undefined}
+                  className={`rounded-full border px-3 py-1 text-[13px] ${i.removed ? 'border-white/15 text-ink-muted line-through' : 'border-accent/60 text-ivory'}`}
+                >
+                  {i.text}
+                  {i.removed && <span className="sr-only"> ({t('insights.removedByClient')})</span>}
+                </li>
+              ))}
+            </ul>
+            {sum.insights.items.some((i) => i.removed) && <p className="mt-2 text-xs text-ink-muted">{t('admin.leads.struck')}</p>}
+          </div>
+        )}
       </section>
 
       <section className={`${card} p-5`}>
