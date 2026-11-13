@@ -6,15 +6,19 @@ import { flowStore } from './flow';
 
 /**
  * Runs the free-text analysis once the client has left question D2 (RINA-PLAN-v3 phase 4).
- * Asks `api/analyze-text` (Claude) first. If that is not available for ANY reason — no
- * ANTHROPIC_API_KEY in Vercel, offline, timeout, a broken answer — the keyword analysis in
- * the browser is used instead, silently: the client sees chips either way and never an error.
+ *
+ * MAIN PATH (Elena's decision, no ANTHROPIC_API_KEY): the keyword analysis in the browser —
+ * instant, no network request, same chips. The Claude route (`api/analyze-text`) is kept but only
+ * asked when the site is built with VITE_ANALYZE_API=1; even then anything short of a valid Claude
+ * answer falls back to the keywords silently.
  */
 
 export const ANALYZE_URL = '/api/analyze-text';
+/** Ask api/analyze-text at all? Off unless the build sets VITE_ANALYZE_API=1. */
+export const USE_ANALYZE_API = import.meta.env.VITE_ANALYZE_API === '1';
 const TIMEOUT_MS = 15_000;
 
-/** True while an analysis is on its way (the brief shows "reading your note…") */
+/** True while a Claude analysis is on its way (the brief shows "reading your note…"); never with keywords only */
 export const useAnalysisStatus = create<{ pending: boolean }>(() => ({ pending: false }));
 
 export interface Analyzed {
@@ -24,10 +28,13 @@ export interface Analyzed {
 
 type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'json'>>;
 
-/** Claude's answer if there is a valid one, otherwise keywords. Never throws. */
+/** The keyword analysis (main path) */
+export const analyzeLocally = (input: unknown): Analyzed => ({ source: 'keywords', result: analyzeKeywords(sanitizeText(input)) });
+
+/** Claude's answer if there is a valid one, otherwise keywords. Never throws. (Only used with VITE_ANALYZE_API=1.) */
 export async function analyzeText(input: unknown, fetcher: Fetch | undefined = globalThis.fetch?.bind(globalThis), timeoutMs = TIMEOUT_MS): Promise<Analyzed> {
   const text = sanitizeText(input);
-  const fallback = (): Analyzed => ({ source: 'keywords', result: analyzeKeywords(text) });
+  const fallback = () => analyzeLocally(text);
   if (!text || !fetcher) return fallback();
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
@@ -62,15 +69,27 @@ function wanted(s: FlowState): string {
   return sanitizeText(s.answers.D2);
 }
 
+/** Stores an analysis if it is still for the client's current text */
+function store(text: string, { source, result }: Analyzed): void {
+  if (sanitizeText(flowStore.getState().answers.D2) === text && !flowStore.getState().setAnalysis({ text, source, result, removed: [] })) failed = text;
+}
+
 function sync(s: FlowState): void {
   const text = wanted(s);
   if (text !== failed) failed = '';
   if (!text || text === running || text === failed || analysisOf(s)) return;
+
+  if (!USE_ANALYZE_API) {
+    running = text; // setAnalysis re-enters sync through the subscription
+    store(text, analyzeLocally(text));
+    running = '';
+    return;
+  }
+
   running = text;
   useAnalysisStatus.setState({ pending: true });
-  void analyzeText(text).then(({ source, result }) => {
-    // only if this is still the client's text (they may have gone back and changed it)
-    if (sanitizeText(flowStore.getState().answers.D2) === text && !flowStore.getState().setAnalysis({ text, source, result, removed: [] })) failed = text;
+  void analyzeText(text).then((analyzed) => {
+    store(text, analyzed);
     if (running === text) {
       running = '';
       useAnalysisStatus.setState({ pending: false });

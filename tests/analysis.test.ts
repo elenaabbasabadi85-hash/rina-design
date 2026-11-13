@@ -111,7 +111,7 @@ describe('keyword analysis in the browser (no API)', () => {
   it('reads taste keywords, turns negated ones around at half strength, and files keep / avoid / must notes', () => {
     const r = analyzeKeywords(TEXT);
     expect(r.adjustments).toEqual([
-      { axis: 'warm_cool', delta: -2, quote: 'چوب' },
+      { axis: 'warm_cool', delta: -2, quote: 'چوبی' },
       { axis: 'open_refuge', delta: -2, quote: 'نور' },
       { axis: 'natural_industrial', delta: -2, quote: 'گیاه' },
       { axis: 'minimal_layered', delta: -1, quote: 'شلوغ' }, // "شلوغ نباشد" → calmer, mildly
@@ -134,7 +134,7 @@ describe('keyword analysis in the browser (no API)', () => {
     expect(analyzeKeywords("I want lots of plants, but I don't want anything industrial").adjustments).toEqual([
       { axis: 'natural_industrial', delta: -2, quote: 'plants' },
     ]);
-    expect(analyzeKeywords('میز گردو').adjustments).toEqual([]);
+    expect(analyzeKeywords('میز گردو').adjustments).toEqual([{ axis: 'warm_cool', delta: -2, quote: 'گردو' }]); // walnut wood: warm, never round
     expect(analyzeKeywords('دیوار گرد').adjustments).toEqual([{ axis: 'curved_geometric', delta: -2, quote: 'گرد' }]);
   });
 
@@ -149,6 +149,81 @@ describe('keyword analysis in the browser (no API)', () => {
       expect(isSubstringOnly(a, sanitizeText(t))).toBe(true);
       expect(validateAnalysis(a, sanitizeText(t))).toMatchObject({ valid: true, dropped: 0 });
     }
+  });
+});
+
+describe('keyword analysis is the main path: vocabulary, variants and context', () => {
+  const chips = (t: string) => analyzeKeywords(t).adjustments.map((a) => `${a.axis}${a.delta > 0 ? '+' : ''}${a.delta}:${a.quote}`);
+
+  it('synonyms reach every pole of all seven axes', () => {
+    const cases: [string, string][] = [
+      ['یک خانه‌ی امروزی', 'modern_classic-2:امروزی'],
+      ['گچ‌بری سقف', 'modern_classic+2:گچ‌بری'],
+      ['رنگ بژ', 'warm_cool-2:بژ'],
+      ['دیوار طوسی', 'warm_cool+2:طوسی'],
+      ['همه چیز مرتب', 'minimal_layered-2:مرتب'],
+      ['کاغذ دیواری', 'minimal_layered+2:کاغذ دیواری'],
+      ['آشپزخانه‌ی دلباز', 'open_refuge-2:دلباز'],
+      ['حریم خصوصی', 'open_refuge+2:حریم'],
+      ['کف سنگی', 'natural_industrial-2:سنگی'],
+      ['سقف بتنی اکسپوز', 'natural_industrial+2:بتنی'],
+      ['دیوار قوسی', 'curved_geometric-2:قوسی'],
+      ['خطوط صاف', 'curved_geometric+2:خطوط صاف'],
+      ['نور یکدست', 'bright_dramatic-2:نور یکدست'],
+      ['نورپردازی مخفی', 'bright_dramatic+2:نورپردازی'],
+    ];
+    for (const [text, chip] of cases) expect(chips(text), text).toEqual([chip]);
+  });
+
+  it('spelling variants: Arabic ي/ك, آ without its hat, with or without the half-space, suffixes', () => {
+    expect(chips('كتابخانه چوبي')).toEqual(['warm_cool-2:چوبي']);
+    expect(chips('رنگ ابی')).toEqual(['warm_cool+2:ابی']);
+    for (const t of ['کاغذدیواری', 'کاغذ دیواری', 'کاغذ‌دیواری']) expect(chips(t), t).toEqual([`minimal_layered+2:${t}`]);
+    expect(chips('گیاه‌ها')).toEqual(['natural_industrial-2:گیاه‌ها']);
+    expect(chips('گیاه ها')).toEqual(['natural_industrial-2:گیاه ها']);
+    expect(chips('روشن‌تر')).toEqual(['open_refuge-2:روشن‌تر']);
+  });
+
+  it('whole words only: no chip from words that merely contain a keyword', () => {
+    for (const t of ['بازسازی آشپزخانه', 'بازی بچه‌ها', 'پدربزرگ', 'سنگین', 'گلیم', 'گرد و خاک نگیرد', 'سایه‌بان', 'سردر', 'اصلاح لوله‌کشی']) expect(chips(t), t).toEqual([]);
+    expect(chips('تیرهای چوبی')).toEqual(['warm_cool-2:چوبی']); // beams, not «تیره» (dark)
+  });
+
+  it('the longer phrase wins: «نور طبیعی» is daylight, «کم‌نور» is dramatic', () => {
+    expect(chips('نور طبیعی')).toEqual(['open_refuge-2:نور طبیعی']);
+    expect(chips('یک گوشه‌ی کم نور')).toEqual(['bright_dramatic+2:کم نور']);
+  });
+
+  it('colloquial negation turns a word around at half strength, and the clause becomes an «avoid» note', () => {
+    for (const t of ['رنگ سرد نمیخوام', 'رنگ سرد نباشه', 'رنگ سرد دوست ندارم', 'بدون رنگ سرد']) {
+      const r = analyzeKeywords(t);
+      expect(chips(t), t).toEqual(['warm_cool-1:سرد']);
+      expect(r.avoid, t).toEqual([t]);
+    }
+  });
+
+  it('«کافی نیست» asks for more, «اشکال نداره» is a mild yes, «کمی» is mild', () => {
+    expect(chips('نور خانه کافی نیست')).toEqual(['open_refuge-2:نور']);
+    expect(analyzeKeywords('کمی خاکستری اشکال نداره')).toMatchObject({ adjustments: [{ axis: 'warm_cool', delta: 1 }], avoid: [], must: [] });
+    expect(chips('کمی چوب')).toEqual(['warm_cool-1:چوب']);
+  });
+
+  it('signals on one axis add up; opposite ones cancel out', () => {
+    expect(chips('چوب و رنگ کرم و بژ')).toEqual(['warm_cool-2:چوب']); // capped at ±2
+    expect(chips('چوب، ولی آبی')).toEqual([]); // −2 + 2: no chip rather than a wrong one
+  });
+
+  it('keep / must notes from colloquial verbs', () => {
+    expect(analyzeKeywords('مبل‌های فعلی عوض نشه').keep).toEqual(['مبل‌های فعلی عوض نشه']);
+    expect(analyzeKeywords('فرش دستباف بمونه').keep).toEqual(['فرش دستباف بمونه']);
+    expect(analyzeKeywords('یک میز کار دوست دارم').must).toEqual(['یک میز کار دوست دارم']);
+    expect(analyzeKeywords('و جای کفش لازم است').must).toEqual(['جای کفش لازم است']); // leading «و» dropped
+  });
+
+  it('with more than four axes, the strongest signals are kept', () => {
+    const r = analyzeKeywords('مدرن، گرم، کمی مینیمال، روشن، کمی طبیعی، منحنی');
+    expect(r.adjustments).toHaveLength(LIMITS.adjustments);
+    expect(r.adjustments.every((a) => Math.abs(a.delta) === 2)).toBe(true);
   });
 });
 
@@ -498,7 +573,7 @@ describe('chips in the flow: removable, and tied to the text', () => {
     const sum = summarizeLead(lead, tFa);
     expect(sum.insights?.source).toBe('keywords');
     expect(sum.insights?.items.map((i) => [i.text, i.removed])).toEqual([
-      ['«چوب» ← گرم‌تر', true],
+      ['«چوبی» ← گرم‌تر', true],
       ['«نور» ← بازتر و پرنورتر', false],
       ['«گیاه» ← طبیعی‌تر', false],
       ['«شلوغ» ← ساده‌تر و خلوت‌تر', false],
@@ -511,7 +586,7 @@ describe('chips in the flow: removable, and tied to the text', () => {
     const html = buildManagerEmail(lead, tFa).html;
     expect(html).toContain(fa.insights.office);
     expect(html).toContain(fa.insights.source.keywords);
-    expect(html).toContain('<span style="text-decoration:line-through">«چوب» ← گرم‌تر</span>');
+    expect(html).toContain('<span style="text-decoration:line-through">«چوبی» ← گرم‌تر</span>');
     // a lead saved before phase 4 (no analysis) still works
     expect(summarizeLead({ ...lead, analysis: undefined }, tFa).insights).toBeNull();
   });
