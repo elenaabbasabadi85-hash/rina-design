@@ -345,7 +345,7 @@ console.log(`  final stage: ${end.stage}`);
     // the example table under the editor is for the standard tier: it must follow a standard-rate edit live
     const ex = admin.getByTestId(`example-${lead.answers.A1}`);
     const before = await ex.textContent();
-    await admin.locator(`[id="rate-${lead.answers.A1}/standard/max"]`).fill('۱۲');
+    await admin.locator(`[id="rate-${lead.answers.A1}/standard/max"]`).fill('۲');
     const after = await ex.textContent();
     if (after === before) throw new Error('example estimate did not follow the edit');
     // the request's own tier (the walk picks luxury): validation, then a higher rate
@@ -354,14 +354,14 @@ console.log(`  final stage: ${end.stage}`);
     const max = admin.locator(`[id="rate-${k}/max"]`);
     await max.fill('1');
     await admin.getByText('حداقل نباید از حداکثر بیشتر باشد').waitFor(); // validation
-    await max.fill('۳۰');
-    await min.fill('۲۰');
+    await max.fill('۶');
+    await min.fill('۴');
     await adminShot('20c-admin-rates-edited');
     await admin.getByRole('button', { name: 'ذخیره در این مرورگر' }).click();
     await admin.getByText(/ذخیره شد/).waitFor();
-    console.log(`  rates: ${k} → 20–30 M; standard example ${before} → ${after}`);
+    console.log(`  rates: ${k} → 4–6 M; standard example ${before} → ${after}`);
     const savedRates = (await admin.evaluate("localStorage.getItem('rina.rates')")) as string | null;
-    if (!savedRates?.includes('20000000')) throw new Error('rates not saved in localStorage');
+    if (!savedRates?.includes('"min":4000000')) throw new Error('rates not saved in localStorage');
     await admin.getByRole('tab', { name: /درخواست‌ها/ }).click();
     await admin.getByRole('button', { name: /الینا آزمایشی/ }).click();
     await admin.getByTestId('estimate-now').getByText('با نرخ‌های فعلی این مرورگر').waitFor();

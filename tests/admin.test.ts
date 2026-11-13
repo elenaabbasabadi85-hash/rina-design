@@ -65,18 +65,18 @@ describe('rates edited in this browser (rina.rates)', () => {
     const store = createRateStore(storage);
     let calls = 0;
     store.subscribe(() => calls++);
-    const edited = { ...withRate(SAMPLE_RATE_TABLE, 'interior_design', 'standard', 7_000_000, 9_000_000), zones: { ...SAMPLE_RATE_TABLE.zones, province: 0.9 } };
+    const edited = { ...withRate(SAMPLE_RATE_TABLE, 'interior_design', 'standard', 2_000_000, 3_000_000), zones: { ...SAMPLE_RATE_TABLE.zones, province: 0.9 } };
     expect(store.save(edited)).toBe(true);
     expect(calls).toBe(1);
     const stored = JSON.parse(storage.getItem(RATES_KEY)!);
-    expect(stored.rates).toEqual([{ workType: 'interior_design', tier: 'standard', min: 7_000_000, max: 9_000_000 }]);
+    expect(stored.rates).toEqual([{ workType: 'interior_design', tier: 'standard', min: 2_000_000, max: 3_000_000 }]);
     expect(stored.zones).toEqual({ province: 0.9 });
 
     const input = { workType: 'interior_design', quantity: 100, zone: 'tehran_9_15', tier: 'standard' } as const;
     const before = estimate(input, SAMPLE_RATE_TABLE);
     const after = estimate(input, store.table());
-    expect(before.status === 'ok' && before.cost).toEqual({ min: 600_000_000, max: 850_000_000 });
-    expect(after.status === 'ok' && after.cost).toEqual({ min: 700_000_000, max: 900_000_000 });
+    expect(before.status === 'ok' && before.cost).toEqual({ min: 100_000_000, max: 180_000_000 });
+    expect(after.status === 'ok' && after.cost).toEqual({ min: 200_000_000, max: 300_000_000 });
     expect(after.status === 'ok' && after.isSample).toBe(true); // still sample rates this period
 
     // same object while nothing changed (React useSyncExternalStore needs that)
