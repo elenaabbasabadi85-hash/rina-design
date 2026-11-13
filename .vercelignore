@@ -1,0 +1,5 @@
+# Never upload these with `vercel` from this laptop (RINA-PLAN-v3 §2):
+# internet inspiration photos and the local class build that contains copies of them.
+references/
+dist-class/
+screenshots/
