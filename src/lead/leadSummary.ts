@@ -1,3 +1,4 @@
+import { activeAdjustments, analysisFor, toInsights, type AnalysisSource, type Insight } from '../analysis/contract';
 import { buildBrief } from '../brief/buildBrief';
 import { PALETTES } from '../config/palettes';
 import { isComplete, type Answers, type CountersValue, type LocationValue } from '../config/questions';
@@ -30,6 +31,23 @@ export interface BriefSummary {
   palette: { colors: readonly string[]; name: string; suggested: boolean };
 }
 
+export interface InsightSummary {
+  id: string;
+  kind: Insight['kind'];
+  /** «چوب» ← گرم‌تر  /  بماند: «کتابخانه» */
+  text: string;
+  /** The client removed this chip: it had no effect on the brief */
+  removed: boolean;
+}
+
+/** One chip as text — the same wording for the client, the email, the admin panel and the CSV. */
+export function insightText(i: Insight, t: Translate): string {
+  const s = (k: string, o?: Record<string, unknown>) => String(t(k, o));
+  return i.kind === 'adjust'
+    ? s('insights.adjust', { quote: i.quote, label: s(`insights.axis.${i.axis}.${(i.delta ?? 0) < 0 ? 'neg' : 'pos'}`) })
+    : s('insights.note', { quote: i.quote, label: s(`insights.kinds.${i.kind}`) });
+}
+
 export interface EstimateSummary {
   /** "۴۵۰ تا ۶۰۰ میلیون تومان" */
   range: string;
@@ -51,6 +69,8 @@ export interface LeadSummary {
   /** null if the questionnaire was not completed */
   brief: BriefSummary | null;
   freeText?: string;
+  /** Free-text analysis trace; null if there was no text or no analysis */
+  insights: { source: AnalysisSource; items: InsightSummary[] } | null;
   /** null = no estimate (rate missing, quantity invalid…) */
   estimate: EstimateSummary | null;
 }
@@ -110,9 +130,13 @@ export function summarizeLead(lead: StoredLead, t: Translate): LeadSummary {
   const c = lead.contact;
   const work = a.A1 ? s(`questions.A1.options.${String(a.A1)}`) : '';
 
+  // re-validated on every read: only exact quotes of this lead's own D2 text survive
+  const analysis = analysisFor(a.D2, lead.analysis);
+  const removed = new Set(analysis?.removed);
+
   let brief: BriefSummary | null = null;
   if (isComplete(a)) {
-    const b = buildBrief(a);
+    const b = buildBrief(a, activeAdjustments(analysis));
     const [top, second] = b.matches;
     const materials = t(b.materialsKey, { returnObjects: true });
     const chosen = b.palette.chosen;
@@ -149,6 +173,9 @@ export function summarizeLead(lead: StoredLead, t: Translate): LeadSummary {
     project: projectRows(a, s),
     brief,
     freeText: typeof a.D2 === 'string' && a.D2.trim() ? a.D2.trim() : undefined,
+    insights: analysis
+      ? { source: analysis.source, items: toInsights(analysis.result).map((i) => ({ id: i.id, kind: i.kind, text: insightText(i, t), removed: removed.has(i.id) })) }
+      : null,
     estimate: summarizeEstimate(lead.estimate, t),
   };
 }

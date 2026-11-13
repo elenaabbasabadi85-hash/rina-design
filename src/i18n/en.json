@@ -877,5 +877,56 @@
       "continue": "Continue",
       "frameTitle": "Manager email"
     }
+  },
+  "insights": {
+    "title": "What I understood from your note",
+    "hint": "Remove anything that is not right; the brief is recalculated.",
+    "loading": "Reading your note…",
+    "remove": "Remove this: {{text}}",
+    "restore": "Bring back removed items ({{n}})",
+    "adjust": "“{{quote}}” → {{label}}",
+    "note": "{{label}}: “{{quote}}”",
+    "kinds": {
+      "keep": "Keep",
+      "avoid": "Avoid",
+      "must": "Must have"
+    },
+    "axis": {
+      "modern_classic": {
+        "neg": "more modern",
+        "pos": "more classic"
+      },
+      "warm_cool": {
+        "neg": "warmer",
+        "pos": "cooler"
+      },
+      "minimal_layered": {
+        "neg": "simpler, calmer",
+        "pos": "more detailed"
+      },
+      "open_refuge": {
+        "neg": "more open and bright",
+        "pos": "cosier"
+      },
+      "natural_industrial": {
+        "neg": "more natural",
+        "pos": "more industrial"
+      },
+      "curved_geometric": {
+        "neg": "soft, curved lines",
+        "pos": "straight, geometric lines"
+      },
+      "bright_dramatic": {
+        "neg": "even, bright light",
+        "pos": "dramatic lighting"
+      }
+    },
+    "office": "From the free text",
+    "removedByClient": "Removed by the client",
+    "noneLeft": "The client removed every item.",
+    "source": {
+      "claude": "Analysed with Claude",
+      "keywords": "Keyword analysis (without Claude)"
+    }
   }
 }

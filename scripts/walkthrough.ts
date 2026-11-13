@@ -23,6 +23,9 @@ const sc = scenarios[Number(idx)]!;
 const OUT = `screenshots/walk-s${Number(idx) + 1}${ATRIUM ? '' : '-classic'}`;
 mkdirSync(OUT, { recursive: true });
 
+/** Free text typed at D2 when the scenario has none, so the walk also covers the chips (phase 4) */
+const DEMO_NOTE = 'کتابخانه‌ی چوبی پدربزرگ حتماً بماند. نور زیاد و گیاه می‌خواهم، فضای سرد و شلوغ نباشد.';
+
 const fa = (n: number) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Pt = { x: number; y: number } | null;
@@ -111,7 +114,7 @@ for (let guard = 0; guard < 60; guard++) {
   const s = await state();
   if (s.stage !== 'questions') break;
   const q = (await page.evaluate(() => (globalThis as any).__rina.current())) as { id: string; type: string; optional?: boolean };
-  const want = sc.answers[q.id];
+  const want = sc.answers[q.id] ?? (q.id === 'D2' ? DEMO_NOTE : undefined);
   await stopShot(q.id);
   if (!shotTaken.has(q.type)) {
     shotTaken.add(q.type);
@@ -201,7 +204,33 @@ console.log(`  stage: ${s.stage}`);
 if (s.stage !== 'brief') throw new Error(`expected brief, got ${s.stage}`);
 await sleep(1500);
 await stopShot('brief');
-await shot('10-brief');
+
+// phase 4: «برداشت من از متن شما» — chips from the free text, each removable
+{
+  type Analysis = { source: string; removed: string[]; result: { adjustments: { axis: string; delta: number; quote: string }[] } };
+  const analysis = () => page.evaluate(() => (globalThis as any).__rina.flow.getState().analysis) as Promise<Analysis | undefined>;
+  const vector = () => page.evaluate(() => (globalThis as any).__rina.briefVector()) as Promise<Record<string, number>>;
+  const chips = page.getByTestId('insights');
+  await chips.getByRole('listitem').first().waitFor({ timeout: 25000 });
+  const a = (await analysis())!;
+  const total = await chips.getByRole('listitem').count();
+  console.log(`  free-text analysis: source = ${a.source}, ${total} chip(s)`);
+  if (!a.result.adjustments.length) throw new Error('the free text produced no axis chips');
+  await shot('10-brief'); // the brief with its chips
+  await chips.screenshot({ path: `${OUT}/10a-brief-chips.png` });
+  console.log('  📸 10a-brief-chips');
+
+  const first = a.result.adjustments[0]!;
+  const before = await vector();
+  await chips.getByRole('listitem').first().getByRole('button').click();
+  await sleep(600);
+  const after = await vector();
+  if ((await chips.getByRole('listitem').count()) !== total - 1) throw new Error('chip was not removed');
+  if (after[first.axis] !== before[first.axis]! - Math.sign(first.delta) * Math.min(2, Math.abs(first.delta))) throw new Error(`removing «${first.quote}» did not take its effect out of the brief (${first.axis}: ${before[first.axis]} → ${after[first.axis]})`);
+  console.log(`  removed «${first.quote}»: ${first.axis} ${before[first.axis]} → ${after[first.axis]}`);
+  await shot('10c-brief-chip-removed');
+  // the removed chip stays removed: the office sees it struck through in the email and the admin panel
+}
 
 await click('see-portfolio');
 await sleep(1600);
@@ -286,6 +315,8 @@ console.log(`  final stage: ${end.stage}`);
   await item.click();
   await admin.getByRole('heading', { name: 'الینا آزمایشی', level: 2 }).waitFor();
   await admin.getByRole('heading', { name: /برنامه|Program/ }).first().waitFor();
+  await admin.getByTestId('lead-insights').getByText('برداشت از متن آزاد').waitFor(); // phase 4: the office's trace
+  if ((await admin.getByTestId('lead-insights').locator('li.line-through').count()) !== 1) throw new Error('the chip the client removed should be struck through in the admin panel');
   await adminShot('19-admin-request');
   await adminShot('19b-admin-request-full', true);
   await admin.getByRole('button', { name: 'باز کردن ایمیل مدیر' }).click();

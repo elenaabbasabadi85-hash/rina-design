@@ -36,6 +36,7 @@ export function leadsToCsv(leads: readonly StoredLead[], t: Translate): string {
     s('admin.csv.maxMillion'),
     s('email.fields.time'),
     s('email.clientText'),
+    s('admin.csv.insights'),
   ];
   const rows = leads.map((lead) => {
     const sum = summarizeLead(lead, t);
@@ -57,6 +58,10 @@ export function leadsToCsv(leads: readonly StoredLead[], t: Translate): string {
       est ? est.cost.max / 1e6 : '',
       sum.estimate?.time,
       sum.freeText,
+      sum.insights?.items
+        .filter((i) => !i.removed)
+        .map((i) => i.text)
+        .join(' | '),
     ];
   });
   return '﻿' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';

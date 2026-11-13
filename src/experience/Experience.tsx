@@ -12,7 +12,9 @@ import { QuestionStation } from '../scene/stations/QuestionStation';
 import { WelcomeStation } from '../scene/stations/WelcomeStation';
 import { setCanvasLanguage } from '../scene/ui3d/canvas2d';
 import { music } from './audio';
-import { currentQuestion } from '../flow/store';
+import { activeAdjustments } from '../analysis/contract';
+import { buildBrief } from '../brief/buildBrief';
+import { analysisOf, currentQuestion } from '../flow/store';
 import { flowStore, STAGE_VIEW } from './flow';
 import { Overlays } from './Overlays';
 import { useAtrium } from './atrium';
@@ -69,6 +71,11 @@ export default function Experience({ onExit }: { onExit: () => void }) {
         current: () => {
           const q = currentQuestion(flowStore.getState());
           return q ? { id: q.id, type: q.type, optional: !!q.optional } : null;
+        },
+        /** the taste vector of the brief as shown (answers + the free-text chips still on) */
+        briefVector: () => {
+          const s = flowStore.getState();
+          return buildBrief(s.answers, activeAdjustments(analysisOf(s))).vector;
         },
       });
     }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { activeAdjustments, analysisFor } from '../../analysis/contract';
 import { buildBrief, type DesignBrief } from '../../brief/buildBrief';
 import { AXES } from '../../config/axes';
 import { PALETTES } from '../../config/palettes';
@@ -19,11 +20,18 @@ import { BRIEF_ANGLE, BRIEF_CARD, FRAME, PORTFOLIO_ANGLE, PORTFOLIO_FRAMES } fro
 
 const R = PANEL_RADIUS;
 
-/** The client's brief, or null until the questionnaire is complete. */
+/**
+ * The client's brief, or null until the questionnaire is complete.
+ * The free-text chips the client has not removed nudge the taste axes (≤ ±2 each); nothing else.
+ */
 export function useBrief(): DesignBrief | null {
   const answers = useFlow((s) => s.answers);
   const stage = useFlow((s) => s.stage);
-  return useMemo(() => (stage !== 'welcome' && stage !== 'questions' && isComplete(answers) ? buildBrief(answers) : null), [answers, stage]);
+  const analysis = useFlow((s) => s.analysis);
+  return useMemo(
+    () => (stage !== 'welcome' && stage !== 'questions' && isComplete(answers) ? buildBrief(answers, activeAdjustments(analysisFor(answers.D2, analysis))) : null),
+    [answers, stage, analysis],
+  );
 }
 
 const toEstimate = () => {

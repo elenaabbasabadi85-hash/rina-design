@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QualityTier } from '../../config/personas';
-import type { PointsValue } from '../../config/questions';
 import { useRateTable } from '../../config/rateStore';
-import { estimate, estimateInputFromAnswers, suggestQualityTier, type EstimateResult } from '../../estimate/engine';
+import { estimateForAnswers } from '../../estimate/forAnswers';
 import { flowStore, useFlow } from '../../experience/flow';
 import { useUi } from '../../experience/uiStore';
 import { formatNumber } from '../../i18n/format';
@@ -23,12 +22,8 @@ export function useEstimate() {
   const rates = useRateTable(); // sample table + edits from the demo admin panel
   return useMemo(() => {
     if (!brief) return null;
-    const priorities = (answers.D1 ?? answers.D1F) as PointsValue | undefined;
-    const suggested = suggestQualityTier(brief.persona, priorities, brief.branch);
-    const tier = chosenTier ?? suggested;
-    const input = estimateInputFromAnswers(answers, tier);
-    const result: EstimateResult = input ? estimate(input, rates) : { status: 'unavailable', reason: 'invalid_quantity' };
-    return { brief, suggested, tier, result };
+    // free text never touches price, time or quality tier: see estimateForAnswers
+    return { brief, ...estimateForAnswers(answers, chosenTier, rates) };
   }, [brief, answers, chosenTier, rates]);
 }
 
