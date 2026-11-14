@@ -124,4 +124,5 @@ npm run assets
 
 | فایل | منبع (لینک یا «کار دفتر») | مجوز |
 |---|---|---|
-| | | |
+| `public/assets/hero/hero-*.{webp,jpg}` (از `references/home/hero-clean.png`، با `npm run hero`) | تصویر خود الینا (۲۳ آبان ۱۴۰۵) | مالک: الینا؛ اجازه‌ی استفاده در سایت عمومی |
+| `references/home/hero-reference.png` (فقط مرجع طراحی، منتشر نمی‌شود) | تصویر خود الینا | مالک: الینا |
