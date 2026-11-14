@@ -117,6 +117,7 @@ export function buildManagerEmail(lead: StoredLead, t: Translate): ManagerEmail 
   if (est) {
     estimateHtml = `
       <div style="font-size:22px;font-weight:bold;color:${ACCENT}">${escapeHtml(est.range)}</div>
+      ${est.minimum ? `<p style="margin:4px 0 0 0;font-size:13px;color:${MUTED}">${escapeHtml(est.minimum)}</p>` : ''}
       ${table(
         [
           row(s('email.fields.tier'), escapeHtml(est.tier)),

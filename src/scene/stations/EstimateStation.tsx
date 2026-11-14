@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QualityTier } from '../../config/personas';
 import { useRateTable } from '../../config/rateStore';
+import { millionRange, minimumNote } from '../../estimate/format';
 import { estimateForAnswers } from '../../estimate/forAnswers';
 import { flowStore, useFlow } from '../../experience/flow';
 import { useUi } from '../../experience/uiStore';
@@ -74,26 +75,19 @@ export function EstimateStation() {
           g.fillStyle = 'rgba(255,255,255,0.08)';
           roundRect(g, W * 0.1, H * 0.33, W * 0.8, H * 0.2, 22);
           g.fill();
-          fitText(
-            g,
-            t('experience.estimateCard.millionRange', { min: n(result.cost.min / 1e6), max: n(result.cost.max / 1e6) }),
-            W / 2,
-            H * 0.46,
-            46,
-            C.accent,
-            true,
-            W * 0.76,
-          );
+          fitText(g, millionRange(result, t, n), W / 2, H * 0.46, 46, C.accent, true, W * 0.76);
+          const minimum = minimumNote(result, t, n);
           text(
             g,
             result.weeks ? t('experience.estimateCard.time', { min: n(result.weeks.min), max: n(result.weeks.max) }) : t('experience.estimateCard.noTime'),
             W / 2,
-            H * 0.64,
+            H * (minimum ? 0.61 : 0.64),
             34,
             C.white,
           );
-          paragraph(g, t('estimate.disclaimer'), W / 2, H * 0.765, 24, C.muted, false, W - 120, 2);
-          if (result.isSample) text(g, t('estimate.sample'), W / 2, H * 0.87, 24, C.accent, true);
+          if (minimum) fitText(g, minimum, W / 2, H * 0.69, 24, '#EFE7DC', false, W - 120);
+          paragraph(g, t('estimate.disclaimer'), W / 2, H * (minimum ? 0.785 : 0.765), 24, C.muted, false, W - 120, 2);
+          if (result.isSample) text(g, t('estimate.sample'), W / 2, H * 0.885, 24, C.accent, true);
         }}
       />
       {TIERS.map((tr, i) => {

@@ -241,7 +241,8 @@ function LeadDetail({ lead, sum, onBack }: { lead: StoredLead; sum: LeadSummary;
         {est ? (
           <>
             <p className="text-xs text-ink-muted">{t('admin.leads.estimateSaw')}</p>
-            <p className="mb-3 text-2xl font-bold text-accent">{est.range}</p>
+            <p className={`${est.minimum ? 'mb-1' : 'mb-3'} text-2xl font-bold text-accent`}>{est.range}</p>
+            {est.minimum && <p className="mb-3 text-[13px] text-ink-muted">{est.minimum}</p>}
             <Rows
               rows={[
                 [t('email.fields.tier'), est.tier],

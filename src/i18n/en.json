@@ -687,6 +687,8 @@
     "range": "{{min}} – {{max}}",
     "weeks": "{{min}}–{{max}} weeks",
     "sample": "Demo version: sample rates",
+    "minimum": "Includes the studio minimum fee: {{amount}} million toman",
+    "minimumFloor": "Includes the studio minimum fee: {{amount}} million toman per floor",
     "disclaimer": "This is an approximate estimate; the final price is set after a site visit and review by Rina Design's experts.",
     "unavailable": "Our experts will provide an estimate for this after review."
   },
@@ -781,6 +783,7 @@
     "estimateCard": {
       "approx": "Approximate estimate",
       "millionRange": "{{min}} – {{max}} million toman",
+      "millionSingle": "{{v}} million toman",
       "time": "Approximate time: {{min}}–{{max}} weeks",
       "noTime": "Our experts will advise on timing",
       "level": "{{tier}} level",
