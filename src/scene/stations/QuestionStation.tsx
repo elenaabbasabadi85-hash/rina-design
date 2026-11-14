@@ -17,6 +17,7 @@ import { ROOM, useUi } from '../../experience/uiStore';
 import { currentQuestion, progress, sectionProgress } from '../../flow/store';
 import { formatNumber } from '../../i18n/format';
 import { PAIR_ART, drawArt } from '../ui3d/art';
+import { usePhotoVersion } from '../ui3d/photos';
 import { C, fitText, paragraph, pill, roundButton, roundRect, text, textStart, type G } from '../ui3d/canvas2d';
 import { GlassPanel, type Region } from '../ui3d/GlassPanel';
 import { cardGrid, PANEL_RADIUS, rowOffsets } from '../ui3d/place';
@@ -236,6 +237,7 @@ function Pair({ q, answers }: { q: Question; answers: Answers }) {
     { id: 'left', art: leftArt, offset: -0.82 },
   ] as const;
   const sample = t('flow.sampleImage');
+  const photos = usePhotoVersion((s) => s.v); // class build: repaint when a photo arrives
   return (
     <group>
       {sides.map((side) => {
@@ -249,9 +251,9 @@ function Pair({ q, answers }: { q: Question; answers: Answers }) {
             selected={answers[q.id] === side.id}
             // the "right" image is always on the viewer's right (RTL reading start)
             at={{ angle: A, radius: R, y: BODY_Y - 0.02, offset: rtl ? side.offset : -side.offset }}
-            deps={[label, side.art, sample]}
+            deps={[label, side.art, sample, photos]}
             onClick={() => choose(side.id)}
-            draw={(g, W, H, s) => drawPictureCard(g, W, H, side.art, label, sample, s.hot || s.sel)}
+            draw={(g, W, H, s) => drawPictureCard(g, W, H, side.art, `${q.id}.${side.id}`, label, sample, s.hot || s.sel)}
           />
         );
       })}
@@ -271,13 +273,13 @@ function Pair({ q, answers }: { q: Question; answers: Answers }) {
   );
 }
 
-function drawPictureCard(g: G, W: number, H: number, art: string, label: string, sample: string, hot: boolean) {
+function drawPictureCard(g: G, W: number, H: number, art: string, photoKey: string, label: string, sample: string, hot: boolean) {
   const pad = 40;
   const ih = H * 0.66;
   g.save();
   roundRect(g, pad, pad, W - 2 * pad, ih, 18);
   g.clip();
-  drawArt(art, g, pad, pad, W - 2 * pad, ih);
+  drawArt(art, g, pad, pad, W - 2 * pad, ih, photoKey);
   g.restore();
   // "sample image" tag
   g.fillStyle = 'rgba(20,16,12,0.65)';

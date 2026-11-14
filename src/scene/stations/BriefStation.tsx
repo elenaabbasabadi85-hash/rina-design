@@ -13,6 +13,7 @@ import { galleryButtonAngles, galleryFrames, toLocal, WALL_FRAME } from '../atri
 import { stationRotation } from '../atrium/stops';
 import { formatNumber } from '../../i18n/format';
 import { drawArt } from '../ui3d/art';
+import { usePhotoVersion } from '../ui3d/photos';
 import { C, canvasDirection, fitText, font, pill, roundRect, swatches, text, wrapLines, type G } from '../ui3d/canvas2d';
 import { GlassPanel } from '../ui3d/GlassPanel';
 import { PANEL_RADIUS, placement } from '../ui3d/place';
@@ -93,6 +94,7 @@ export function BriefStation() {
 function PortfolioWall({ brief }: { brief: DesignBrief | null }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
+  const photos = usePhotoVersion((s) => s.v); // class build: repaint when a photo arrives
   const rtl = useUi((s) => s.lang) === 'fa';
   const side = rtl ? 1 : -1;
   const items = selectPortfolio(brief?.persona, brief?.branch, page);
@@ -121,9 +123,9 @@ function PortfolioWall({ brief }: { brief: DesignBrief | null }) {
             h={FRAME.h}
             pxPerM={480}
             at={{ ...at, offset: (at.offset ?? 0) * side }}
-            deps={[it.id, name, note, tint]}
+            deps={[it.id, name, note, tint, photos]}
             onClick={() => useUi.getState().setZoom({ index: i, level: 2 })}
-            draw={(g, W, H, s) => drawFrame(g, W, H, it.art, name, note, s.hot, tint)}
+            draw={(g, W, H, s) => drawFrame(g, W, H, it.art, `portfolio.${it.id}`, name, note, s.hot, tint)}
           />
         );
       })}
@@ -159,6 +161,7 @@ function PortfolioWall({ brief }: { brief: DesignBrief | null }) {
 function GalleryWall({ brief }: { brief: DesignBrief | null }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
+  const photos = usePhotoVersion((s) => s.v);
   const rtl = useUi((s) => s.lang) === 'fa';
   const items = selectPortfolio(brief?.persona, brief?.branch, page);
   const note = t('experience.portfolio.sampleNote');
@@ -187,9 +190,9 @@ function GalleryWall({ brief }: { brief: DesignBrief | null }) {
             pxPerM={480}
             bare
             pose={poses.frames[i]}
-            deps={[it.id, name, note, tint]}
+            deps={[it.id, name, note, tint, photos]}
             onClick={() => useUi.getState().setZoom({ index: i, level: 2 })}
-            draw={(g, W, H, s) => drawWallFrame(g, W, H, it.art, name, note, s.hot, tint)}
+            draw={(g, W, H, s) => drawWallFrame(g, W, H, it.art, `portfolio.${it.id}`, name, note, s.hot, tint)}
           />
         );
       })}
@@ -222,7 +225,7 @@ function GalleryWall({ brief }: { brief: DesignBrief | null }) {
 }
 
 /** Opaque gallery frame: walnut border, ivory mat, artwork and name (covers the painted frame below it). */
-function drawWallFrame(g: G, W: number, H: number, art: string, name: string, note: string, hot: boolean, tint: readonly string[] | null) {
+function drawWallFrame(g: G, W: number, H: number, art: string, photoKey: string, name: string, note: string, hot: boolean, tint: readonly string[] | null) {
   g.clearRect(0, 0, W, H);
   g.fillStyle = '#2A211B';
   g.fillRect(0, 0, W, H);
@@ -238,7 +241,7 @@ function drawWallFrame(g: G, W: number, H: number, art: string, name: string, no
   g.beginPath();
   g.rect(pad, pad, W - 2 * pad, ih);
   g.clip();
-  drawArt(art, g, pad, pad, W - 2 * pad, ih);
+  drawArt(art, g, pad, pad, W - 2 * pad, ih, photoKey);
   if (tint) {
     g.globalAlpha = 0.16;
     g.fillStyle = tint[1]!;
@@ -253,13 +256,13 @@ function drawWallFrame(g: G, W: number, H: number, art: string, name: string, no
   fitText(g, name, W / 2, pad + ih + (H - b - pad - ih) / 2 + 17, 46, hot ? '#8A6A3A' : '#2A211B', true, W - 2 * pad);
 }
 
-function drawFrame(g: G, W: number, H: number, art: string, name: string, note: string, hot: boolean, tint: readonly string[] | null) {
+function drawFrame(g: G, W: number, H: number, art: string, photoKey: string, name: string, note: string, hot: boolean, tint: readonly string[] | null) {
   const pad = 60;
   const ih = H * 0.68;
   g.save();
   roundRect(g, pad, pad, W - 2 * pad, ih, 24);
   g.clip();
-  drawArt(art, g, pad, pad, W - 2 * pad, ih);
+  drawArt(art, g, pad, pad, W - 2 * pad, ih, photoKey);
   if (tint) {
     g.globalAlpha = 0.16;
     g.fillStyle = tint[1]!;

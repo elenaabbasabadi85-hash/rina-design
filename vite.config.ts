@@ -1,9 +1,10 @@
-import { defineConfig, type Connect, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import type { ServerResponse } from 'node:http';
 import { fileURLToPath, URL } from 'node:url';
 import analyzeText from './api/analyze-text';
+import { classPhotos, isClassMode } from './scripts/classPhotos';
 
 /**
  * `npm run dev` and `npm run preview` have no Vercel functions, so this serves
@@ -50,12 +51,14 @@ function localApi(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), localApi()],
+// Class mode (npm run class, or VITE_LOCAL_PHOTOS=1 in .env.local): internet photos, LOCAL ONLY,
+// built into dist-class/. Every other build — and every Vercel build — stays procedural.
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), localApi(), classPhotos(isClassMode(mode, { ...process.env, ...loadEnv(mode, process.cwd(), 'VITE_') }))],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   build: {
     target: 'es2022',
   },
-});
+}));

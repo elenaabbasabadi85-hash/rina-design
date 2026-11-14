@@ -1,4 +1,5 @@
 import { roundRect, type G } from './canvas2d';
+import { drawPhoto } from './photos';
 
 /**
  * Procedural placeholder pictures for the image pairs and sample portfolio
@@ -378,6 +379,11 @@ export const PAIR_ART: Record<string, [string, string]> = {
   CF5: ['facadeStriking', 'facadeHarmonious'],
 };
 
-export function drawArt(name: string, g: G, x: number, y: number, w: number, h: number) {
+/**
+ * Draws the picture `name`. In the LOCAL class build only, a real photo for `photoKey`
+ * (scripts/classPhotos.ts) is drawn instead once it has loaded; otherwise always the procedural one.
+ */
+export function drawArt(name: string, g: G, x: number, y: number, w: number, h: number, photoKey?: string) {
+  if (drawPhoto(photoKey, g, x, y, w, h)) return;
   (ART[name] ?? ART.minimal!)(g, x, y, w, h);
 }

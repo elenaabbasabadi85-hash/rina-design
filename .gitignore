@@ -1,5 +1,7 @@
 node_modules
 dist
+# LOCAL class build with internet photos (npm run class) — never commit, never deploy
+dist-class/
 .vercel
 .env
 .env.*

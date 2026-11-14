@@ -119,7 +119,8 @@ for (let guard = 0; guard < 60; guard++) {
   const q = (await page.evaluate(() => (globalThis as any).__rina.current())) as { id: string; type: string; optional?: boolean };
   const want = sc.answers[q.id] ?? (q.id === 'D2' ? DEMO_NOTE : undefined);
   await stopShot(q.id);
-  if (!shotTaken.has(q.type)) {
+  // WALK_ALL_PAIRS=1: one screenshot per image pair (e.g. to check the class photos)
+  if (!shotTaken.has(q.type) || (process.env.WALK_ALL_PAIRS === '1' && q.type === 'pair')) {
     shotTaken.add(q.type);
     await shot(`q-${q.type}-${q.id}`);
   }
