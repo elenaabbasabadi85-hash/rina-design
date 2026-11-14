@@ -86,18 +86,127 @@ export const ART: Record<string, Art> = {
     g.fill();
   },
   // ---- minimal ↔ layered
+  // A calm, almost empty room: limewash wall lit from a tall arched opening, pale oak floor,
+  // one long low sofa, a round travertine table and a single branch — nothing else.
   minimal: (g, x, y, w, h) => {
-    g.fillStyle = '#F3F3F1';
-    g.fillRect(x, y, w, h);
-    g.fillStyle = '#D9D9D5';
-    g.fillRect(x, y + h * 0.72, w, h * 0.28);
-    g.fillStyle = '#BDBDB7';
-    roundRect(g, x + w * 0.3, y + h * 0.6, w * 0.4, h * 0.12, 12);
-    g.fill();
-    g.fillStyle = '#8FA37B';
+    const X = (u: number) => x + w * u;
+    const Y = (v: number) => y + h * v;
+    const horizon = 0.7;
+    g.save();
     g.beginPath();
-    g.ellipse(x + w * 0.8, y + h * 0.56, w * 0.04, h * 0.08, 0, 0, Math.PI * 2);
+    g.rect(x, y, w, h);
+    g.clip();
+
+    // wall: warm white, brighter towards the opening
+    const wall = g.createLinearGradient(x, 0, x + w, 0);
+    wall.addColorStop(0, '#E6DACA');
+    wall.addColorStop(0.5, '#E0D3C0');
+    wall.addColorStop(1, '#D3C4AE');
+    g.fillStyle = wall;
+    g.fillRect(x, y, w, h * horizon);
+
+    // tall arched opening with soft daylight
+    const ax = X(0.39), aw = w * 0.22, atop = Y(0.24), abot = Y(horizon);
+    const day = g.createLinearGradient(0, atop, 0, abot);
+    day.addColorStop(0, '#FFFDF8');
+    day.addColorStop(1, '#F6EFE2');
+    g.fillStyle = day;
+    g.beginPath();
+    g.moveTo(ax, abot);
+    g.lineTo(ax, atop + aw / 2);
+    g.arc(ax + aw / 2, atop + aw / 2, aw / 2, Math.PI, 0);
+    g.lineTo(ax + aw, abot);
+    g.closePath();
     g.fill();
+    // reveal: the wall thickness on the shaded side of the opening
+    g.save();
+    g.clip();
+    g.fillStyle = 'rgba(150,128,98,0.35)';
+    g.fillRect(ax + aw * 0.86, atop, aw * 0.14, abot - atop);
+    g.restore();
+    g.strokeStyle = 'rgba(120,100,74,0.45)';
+    g.lineWidth = Math.max(1, w * 0.004);
+    g.stroke();
+
+    // floor: pale oak with boards converging to a vanishing point
+    const floor = g.createLinearGradient(0, Y(horizon), 0, y + h);
+    floor.addColorStop(0, '#CDB490');
+    floor.addColorStop(1, '#B39771');
+    g.fillStyle = floor;
+    g.fillRect(x, Y(horizon), w, h * (1 - horizon));
+    g.strokeStyle = 'rgba(120,96,66,0.16)';
+    g.lineWidth = 1;
+    const vpx = X(0.55);
+    for (let k = -8; k <= 8; k++) {
+      g.beginPath();
+      g.moveTo(vpx + k * w * 0.05, Y(horizon));
+      g.lineTo(vpx + k * w * 0.22, y + h);
+      g.stroke();
+    }
+    // shadow gap between wall and floor
+    g.fillStyle = 'rgba(70,58,44,0.28)';
+    g.fillRect(x, Y(horizon) - 2, w, 3);
+
+    // daylight pool on the floor from the opening
+    g.fillStyle = 'rgba(255,248,232,0.38)';
+    g.beginPath();
+    g.moveTo(ax, abot);
+    g.lineTo(ax + aw, abot);
+    g.lineTo(ax + aw * 2.1, y + h);
+    g.lineTo(ax + aw * 0.4, y + h);
+    g.closePath();
+    g.fill();
+
+    // long low sofa (off-white), with a soft contact shadow
+    const sx = X(0.27), sw = w * 0.46, sy = Y(0.58), sh = h * 0.14;
+    const shadow = g.createRadialGradient(sx + sw / 2, sy + sh, 4, sx + sw / 2, sy + sh, sw * 0.6);
+    shadow.addColorStop(0, 'rgba(60,48,36,0.28)');
+    shadow.addColorStop(1, 'rgba(60,48,36,0)');
+    g.fillStyle = shadow;
+    g.fillRect(sx - sw * 0.2, sy + sh - h * 0.04, sw * 1.4, h * 0.1);
+    g.fillStyle = '#B9A88F';
+    roundRect(g, sx, sy, sw, sh, sh * 0.35);
+    g.fill();
+    g.fillStyle = '#CDBEA7';
+    roundRect(g, sx + sw * 0.02, sy + sh * 0.42, sw * 0.96, sh * 0.42, sh * 0.2);
+    g.fill();
+    g.strokeStyle = 'rgba(140,124,100,0.25)';
+    g.beginPath();
+    g.moveTo(sx + sw / 2, sy + sh * 0.45);
+    g.lineTo(sx + sw / 2, sy + sh * 0.84);
+    g.stroke();
+
+    // round travertine table
+    const tx = X(0.5), ty = Y(0.84), tr = w * 0.09;
+    g.fillStyle = 'rgba(60,48,36,0.18)';
+    g.beginPath();
+    g.ellipse(tx, ty + h * 0.035, tr * 1.05, tr * 0.22, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#C9B9A0';
+    g.fillRect(tx - tr, ty, tr * 2, h * 0.035);
+    g.fillStyle = '#E4D8C4';
+    g.beginPath();
+    g.ellipse(tx, ty, tr, tr * 0.24, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // a single branch in a slim vase
+    const vx = X(0.86), vy = Y(0.6);
+    g.fillStyle = '#B9A68A';
+    roundRect(g, vx - w * 0.015, vy, w * 0.03, h * 0.1, 4);
+    g.fill();
+    g.strokeStyle = '#6F6450';
+    g.lineWidth = Math.max(1, w * 0.003);
+    g.beginPath();
+    g.moveTo(vx, vy);
+    g.quadraticCurveTo(vx - w * 0.02, vy - h * 0.15, vx + w * 0.03, vy - h * 0.3);
+    g.stroke();
+    g.fillStyle = '#8E9A74';
+    for (const [du, dv] of [[-0.012, -0.12], [0.012, -0.18], [0.02, -0.25], [-0.005, -0.06]] as const) {
+      g.beginPath();
+      g.ellipse(vx + w * du, vy + h * dv, w * 0.012, h * 0.008, -0.6, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
   },
   layered: (g, x, y, w, h) => {
     g.fillStyle = '#6E5A4A';
