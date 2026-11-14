@@ -12,6 +12,7 @@
     "class": "npm run build:class && vite preview --mode class --port 4174",
     "build:class": "npm run typecheck && vite build --mode class",
     "assets": "tsx scripts/process-assets.ts",
+    "hero": "tsx scripts/hero-image.ts",
     "seed": "tsx scripts/seed.ts",
     "shot": "tsx scripts/screenshot.ts",
     "walk": "tsx scripts/walkthrough.ts",

@@ -7,7 +7,11 @@
     "heroTitle": "Spaces that breathe with you",
     "heroText": "Rina Design — interior design, renovation and façade design in a fluid, contemporary language.",
     "cta": "See your space with us",
-    "comingSoon": "3D experience coming soon"
+    "comingSoon": "3D experience coming soon",
+    "heroTitleRich": "Spaces that breathe with <accent>you</accent>",
+    "navLabel": "Services",
+    "nav": {"architecture": "Architecture", "interior": "Interior Design", "renovation": "Renovation", "facade": "Façade Design", "portfolio": "Portfolio"},
+    "talk": "Let’s Talk"
   },
   "common": {
     "close": "Close",

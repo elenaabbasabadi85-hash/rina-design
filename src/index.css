@@ -76,31 +76,87 @@ html[lang='en'] body {
   }
 }
 
-/* Host page */
-.hero-line {
-  stroke-dasharray: 1600;
-  stroke-dashoffset: 1600;
-  animation: draw-line 2.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+/* Host page (dark cinematic homepage) */
+.hero-shade {
+  background:
+    /* midnight-navy tint at the top, under the header */
+    linear-gradient(180deg, rgba(14, 18, 30, 0.55) 0%, rgba(14, 18, 30, 0) 22%),
+    /* darker floor so the nav and CTA read clearly */
+    linear-gradient(0deg, rgba(16, 13, 11, 0.78) 0%, rgba(16, 13, 11, 0.35) 18%, rgba(16, 13, 11, 0) 34%),
+    /* charcoal from the text side: strong contrast for the headline, fading out before the guide */
+    linear-gradient(90deg, rgba(20, 17, 15, 0.9) 0%, rgba(20, 17, 15, 0.78) 26%, rgba(20, 17, 15, 0.42) 46%, rgba(20, 17, 15, 0) 64%);
 }
-
-@keyframes draw-line {
-  to {
-    stroke-dashoffset: 0;
+[dir='rtl'] .hero-shade {
+  background:
+    linear-gradient(180deg, rgba(14, 18, 30, 0.55) 0%, rgba(14, 18, 30, 0) 22%),
+    linear-gradient(0deg, rgba(16, 13, 11, 0.78) 0%, rgba(16, 13, 11, 0.35) 18%, rgba(16, 13, 11, 0) 34%),
+    linear-gradient(270deg, rgba(20, 17, 15, 0.9) 0%, rgba(20, 17, 15, 0.78) 26%, rgba(20, 17, 15, 0.42) 46%, rgba(20, 17, 15, 0) 64%);
+}
+/* phones: the text sits over the top of a portrait crop → shade from the top instead of the side */
+@media (max-width: 767px) {
+  .hero-shade,
+  [dir='rtl'] .hero-shade {
+    background:
+      linear-gradient(180deg, rgba(16, 15, 18, 0.88) 0%, rgba(16, 15, 18, 0.72) 38%, rgba(16, 15, 18, 0.15) 60%, rgba(16, 13, 11, 0) 70%),
+      linear-gradient(0deg, rgba(16, 13, 11, 0.85) 0%, rgba(16, 13, 11, 0.4) 20%, rgba(16, 13, 11, 0) 34%);
   }
 }
 
-.cta-breathe {
-  animation: breathe 3.2s ease-in-out infinite;
+.hero-photo {
+  animation: hero-in 1.6s ease-out both;
+}
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
 }
 
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 24px -6px var(--rd-accent);
+.hero-title {
+  letter-spacing: -0.01em;
+}
+html[lang='fa'] .hero-title {
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+/* premium glass: dark, blurred, hairline border */
+.glass {
+  background: rgba(30, 25, 21, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 30px -12px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+}
+
+.talk-btn {
+  background: linear-gradient(135deg, #f4dcae 0%, #e2bd84 55%, #c99c5c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 10px 28px -10px rgba(226, 189, 132, 0.7);
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+.talk-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+/* phones: the service row scrolls sideways; fade its far edge so the cut reads as "more" */
+@media (max-width: 639px) {
+  .nav-fade {
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
   }
-  50% {
-    transform: scale(1.04);
-    box-shadow: 0 0 40px -2px var(--rd-accent);
+  [dir='rtl'] .nav-fade {
+    mask-image: linear-gradient(270deg, #000 85%, transparent);
   }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
