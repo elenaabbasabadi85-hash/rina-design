@@ -10,7 +10,7 @@ export function LangToggle({ className = '' }: { className?: string }) {
     <div
       role="group"
       aria-label={t('common.language')}
-      className={`inline-flex rounded-full border border-white/25 bg-black/30 p-1 backdrop-blur ${className}`}
+      className={`glass inline-flex gap-1 rounded-full p-1 ${className}`}
     >
       {options.map((lang) => (
         <button
@@ -18,9 +18,7 @@ export function LangToggle({ className = '' }: { className?: string }) {
           type="button"
           onClick={() => setLang(lang)}
           aria-pressed={current === lang}
-          className={`min-h-11 min-w-11 rounded-full px-3 text-sm font-medium tracking-wide transition-colors ${
-            current === lang ? 'bg-accent text-plaque' : 'text-white/80 hover:text-white'
-          }`}
+          className={`cap-item min-h-10 min-w-11 rounded-full px-3 font-en text-[13px] font-medium tracking-wider ${current === lang ? 'is-on' : ''}`}
         >
           {lang.toUpperCase()}
         </button>

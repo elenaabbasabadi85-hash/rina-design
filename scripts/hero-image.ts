@@ -5,8 +5,11 @@
  *   hero-1672.{webp,jpg}   desktop, full source width (1672 × 941)
  *   hero-1200.{webp,jpg}   smaller laptops / tablets
  *   hero-mobile.{webp,jpg} portrait crop centred on the guide figure, for phones
- * The gold lines are NOT in the image: they are drawn live in code (src/app/HeroLines.tsx).
+ *   guide-mask{,-mobile}.png  the guide's silhouette (from references/home/hero-mask.png, made locally by
+ *                             scripts/hero-mask.py) so the ribbon can pass behind her, never over her
+ * The ribbon is NOT in the image: it is drawn live in code (src/app/HeroRibbon.tsx).
  */
+import { existsSync } from 'node:fs';
 import sharp from 'sharp';
 import { mkdirSync, statSync } from 'node:fs';
 
@@ -32,3 +35,17 @@ for (const { name, img } of jobs) {
   await img().jpeg({ quality: 80, mozjpeg: true, progressive: true }).toFile(`${OUT}/${name}.jpg`);
   for (const ext of ['webp', 'jpg']) console.log(`${name}.${ext}  ${(statSync(`${OUT}/${name}.${ext}`).size / 1024).toFixed(0)} KB`);
 }
+
+// The guide's silhouette, at half resolution (the ribbon is soft; the edge is feathered anyway)
+const MASK = 'references/home/hero-mask.png';
+if (existsSync(MASK)) {
+  const half = { width: Math.round(W / 2) };
+  await sharp(MASK).resize(half).png({ compressionLevel: 9, palette: false }).toFile(`${OUT}/guide-mask.png`);
+  await sharp(MASK)
+    .extract({ left: mobileLeft, top: 0, width: MOBILE_W, height: H })
+    .resize({ width: Math.round(MOBILE_W / 2) })
+    .png({ compressionLevel: 9 })
+    .toFile(`${OUT}/guide-mask-mobile.png`);
+  for (const f of ['guide-mask.png', 'guide-mask-mobile.png']) console.log(`${f}  ${(statSync(`${OUT}/${f}`).size / 1024).toFixed(0)} KB`);
+}
+

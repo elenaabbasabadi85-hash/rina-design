@@ -19,10 +19,11 @@ import { flowStore, useFlow } from './flow';
 import { questionStopOf, useTargetStop } from './atrium';
 import { clampZoom, ROOM, useUi, writeMuted, type View } from './uiStore';
 
-const glass = 'border border-[rgba(200,164,106,0.45)] bg-[rgba(40,32,26,0.62)] backdrop-blur-md';
-const btn = 'min-h-11 rounded-full px-4 text-sm transition-colors focus-visible:outline-2';
-const btnPrimary = `${btn} bg-accent font-bold text-plaque hover:bg-accent-soft`;
-const btnGhost = `${btn} border border-white/30 text-white hover:border-accent`;
+// One design system with the homepage (src/index.css): glass capsules, cream primary, hairline secondary
+const glass = 'glass';
+const btn = 'min-h-11 rounded-full px-4 text-sm transition-[background-color,color,border-color,filter] duration-300 focus-visible:outline-2';
+const btnPrimary = `${btn} btn-cream font-medium`;
+const btnGhost = `${btn} btn-line text-white`;
 
 
 export function Overlays({ onExit }: { onExit: () => void }) {
@@ -163,7 +164,7 @@ function Nav() {
           type="button"
           aria-current={(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp ? 'true' : undefined}
           onClick={() => useUi.getState().goView(v)}
-          className={`${btn} whitespace-nowrap ${(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp ? 'bg-accent font-bold text-plaque' : 'text-white/80 hover:text-white'}`}
+          className={`${btn} cap-item whitespace-nowrap ${(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp ? 'is-on' : ''}`}
         >
           {t(`experience.nav.${v}`)}
         </button>
@@ -172,7 +173,7 @@ function Nav() {
         type="button"
         aria-pressed={lookUp}
         onClick={() => useUi.getState().set({ lookUp: !lookUp, zoom: null })}
-        className={`${btn} whitespace-nowrap ${lookUp ? 'bg-accent font-bold text-plaque' : 'text-white/80 hover:text-white'}`}
+        className={`${btn} cap-item whitespace-nowrap ${lookUp ? 'is-on' : ''}`}
       >
         {t('experience.nav.ceiling')}
       </button>
@@ -226,7 +227,7 @@ function AtriumNav() {
             aria-current={on ? 'true' : undefined}
             disabled={locked}
             onClick={() => goStop(i)}
-            className={`${btn} whitespace-nowrap disabled:opacity-40 ${on ? 'bg-accent font-bold text-plaque' : 'text-white/80 enabled:hover:text-white'}`}
+            className={`${btn} cap-item whitespace-nowrap disabled:opacity-40 ${on ? 'is-on' : ''}`}
           >
             {t(`experience.nav.stops.${s.id}`)}
           </button>
@@ -236,7 +237,7 @@ function AtriumNav() {
         type="button"
         aria-pressed={lookUp}
         onClick={() => useUi.getState().set({ lookUp: !lookUp, zoom: null })}
-        className={`${btn} whitespace-nowrap ${lookUp ? 'bg-accent font-bold text-plaque' : 'text-white/80 hover:text-white'}`}
+        className={`${btn} cap-item whitespace-nowrap ${lookUp ? 'is-on' : ''}`}
       >
         {t('experience.nav.up')}
       </button>

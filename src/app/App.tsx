@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { EntryIntent } from '../experience/Experience';
-import { HeroLines } from './HeroLines';
+import { HeroRibbon } from './HeroRibbon';
 import { LangToggle } from './LangToggle';
 import { isAdminPath } from './routes';
 
@@ -47,10 +47,11 @@ function Arrow({ className = '' }: { className?: string }) {
 }
 
 function HostPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const rtl = i18n.language !== 'en';
   const [open, setOpen] = useState(() => typeof location !== 'undefined' && location.hash === HASH);
   const [intent, setIntent] = useState<EntryIntent | undefined>();
-  const copyRef = useRef<HTMLDivElement>(null);
+  const photoRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     const onHash = () => setOpen(location.hash === HASH);
@@ -70,74 +71,69 @@ function HostPage() {
   };
 
   return (
-    <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[#14110f] text-white">
-      {/* Clean render (Elena's own image); the gold lines are drawn live on top, never baked in. */}
+    <div className="hero relative min-h-[100svh] overflow-hidden bg-[#14110f] text-white">
+      {/* Clean render (Elena's own image); the ribbon is drawn live on top, never baked in. */}
       <picture>
         <source media="(max-width: 767px)" type="image/webp" srcSet="/assets/hero/hero-mobile.webp" />
         <source media="(max-width: 767px)" srcSet="/assets/hero/hero-mobile.jpg" />
         <source type="image/webp" srcSet="/assets/hero/hero-1200.webp 1200w, /assets/hero/hero-1672.webp 1672w" sizes="100vw" />
         <img
+          ref={photoRef}
           src="/assets/hero/hero-1672.jpg"
           srcSet="/assets/hero/hero-1200.jpg 1200w, /assets/hero/hero-1672.jpg 1672w"
           sizes="100vw"
           alt=""
           fetchPriority="high"
           decoding="async"
-          className="hero-photo absolute inset-0 h-full w-full object-cover object-[50%_40%]"
+          className="hero-photo"
         />
       </picture>
-      {/* Mood + contrast: charcoal from the text side, a touch of midnight navy at the top, darker floor for the nav */}
+      {/* Mood + contrast: charcoal from the text side, a touch of midnight navy at the top, darker floor for the bar */}
       <div aria-hidden="true" className="hero-shade pointer-events-none absolute inset-0" />
 
-      <HeroLines paused={open} avoid={copyRef} />
+      <HeroRibbon paused={open} rtl={rtl} photo={photoRef} />
 
-      <header className="relative z-10 flex items-center justify-between gap-4 px-5 pt-5 sm:px-12 sm:pt-9">
+      <header className="hero-header rise relative z-10 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 sm:gap-6">
-          <span className="font-en text-[15px] font-medium tracking-[0.42em] sm:text-xl">RINA DESIGN</span>
-          <span aria-hidden="true" className="hidden h-7 w-px bg-white/35 sm:block" />
-          <span className="hidden text-sm text-white/80 sm:inline">{t('brand.tagline')}</span>
+          <span className="font-en text-[14px] font-medium tracking-[0.42em] sm:text-[17px]">RINA DESIGN</span>
+          <span aria-hidden="true" className="hidden h-6 w-px bg-white/30 sm:block" />
+          <span className="hidden text-[13px] text-white/75 sm:inline">{t('brand.tagline')}</span>
         </div>
         <LangToggle />
       </header>
 
-      <main className="relative z-10 flex flex-1 flex-col justify-start px-5 pt-[9vh] pb-56 sm:justify-center sm:px-12 sm:pt-0 sm:pb-44">
-        <div ref={copyRef} className="max-w-[54rem]">
-          <p className="text-[15px] text-accent-soft sm:text-lg">{t('brand.name')}</p>
-          <span aria-hidden="true" className="mt-2 mb-6 block h-px w-44 bg-gradient-to-r from-accent/90 to-transparent rtl:bg-gradient-to-l sm:mb-8" />
-          <h1 className="hero-title text-[2.6rem] leading-[1.12] font-light sm:text-[4.4rem]">
-            <Trans i18nKey="host.heroTitleRich" components={{ accent: <span className="text-accent-soft" /> }} />
-          </h1>
-          <p className="mt-6 max-w-[34rem] text-[15px] leading-7 text-white/85 sm:leading-8 sm:mt-8 sm:text-lg">{t('host.heroText')}</p>
-        </div>
+      {/* Headline block: small, calm, high on the page, beside/above the guide, never over her */}
+      <main className="hero-copy relative z-10">
+        <p className="hero-eyebrow rise" style={{ '--d': '120ms' } as CSSProperties}>
+          {t('brand.name')}
+        </p>
+        <h1 className="hero-title rise" style={{ '--d': '220ms' } as CSSProperties}>
+          <Trans i18nKey="host.heroTitleRich" components={{ accent: <span className="text-accent-soft" /> }} />
+        </h1>
+        <p className="hero-text rise" style={{ '--d': '340ms' } as CSSProperties}>
+          {t('host.heroText')}
+        </p>
       </main>
 
       {/* primary CTA: enters the 3D space at the welcome stop */}
       <button
         type="button"
         onClick={() => enter()}
-        className="group glass fixed inset-x-5 bottom-[5.75rem] z-20 flex min-h-14 items-center justify-between gap-4 rounded-full py-2 ps-2 pe-6 text-[15px] text-white sm:inset-x-auto sm:bottom-32 sm:min-w-80 ltr:sm:right-12 rtl:sm:left-12"
+        className="hero-cta glass group rise z-20 flex items-center gap-4 rounded-full ps-1.5 pe-6 text-[15px] text-white"
+        style={{ '--d': '520ms' } as CSSProperties}
       >
-        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 transition-colors group-hover:border-accent-soft group-hover:text-accent-soft">
+        <span className="arrow-dot arrow-dot-light">
           <Arrow />
         </span>
         <span className="flex-1 text-start">{t('host.cta')}</span>
-        <Arrow className="transition-transform group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
       </button>
 
-      {/* service navigation + «Let's Talk» */}
-      <nav
-        aria-label={t('host.navLabel')}
-        className="fixed inset-x-3 bottom-4 z-20 flex items-center gap-2 sm:inset-x-auto sm:bottom-9 sm:left-1/2 sm:w-[min(80rem,calc(100%-6rem))] sm:-translate-x-1/2"
-      >
-        <ul className="glass no-scrollbar nav-fade flex min-h-14 flex-1 items-center overflow-x-auto rounded-full px-2 sm:justify-around sm:px-6">
-          {NAV.map(({ key, intent: it }, i) => (
-            <li key={key} className="flex shrink-0 items-center">
-              {i > 0 && <span aria-hidden="true" className="mx-1 h-4 w-px bg-white/25 sm:mx-4" />}
-              <button
-                type="button"
-                onClick={() => enter(it)}
-                className="min-h-11 rounded-full px-3 text-[14px] whitespace-nowrap text-white/90 transition-colors hover:text-accent-soft focus-visible:text-accent-soft sm:px-4 sm:text-[15px]"
-              >
+      {/* service navigation: a glass capsule of pills, and «Let's Talk» on its own */}
+      <nav aria-label={t('host.navLabel')} className="hero-nav rise z-20" style={{ '--d': '640ms' } as CSSProperties}>
+        <ul className="glass no-scrollbar nav-fade flex items-center gap-1.5 overflow-x-auto rounded-full p-1.5">
+          {NAV.map(({ key, intent: it }) => (
+            <li key={key} className="shrink-0">
+              <button type="button" onClick={() => enter(it)} className="cap-item h-11 rounded-full px-5 text-[14px] whitespace-nowrap">
                 {t(`host.nav.${key}`)}
               </button>
             </li>
@@ -146,10 +142,12 @@ function HostPage() {
         <button
           type="button"
           onClick={() => enter({ kind: 'consult' })}
-          className="talk-btn hidden min-h-14 shrink-0 items-center gap-4 rounded-full px-8 text-[15px] font-medium text-[#2a1d10] sm:flex"
+          className="btn-cream group hidden h-14 shrink-0 items-center gap-3 rounded-full ps-6 pe-1.5 text-[15px] font-medium sm:flex"
         >
           {t('host.talk')}
-          <Arrow />
+          <span className="arrow-dot arrow-dot-ink">
+            <Arrow />
+          </span>
         </button>
       </nav>
 

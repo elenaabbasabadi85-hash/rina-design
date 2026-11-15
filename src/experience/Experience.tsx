@@ -51,7 +51,7 @@ export default function Experience({ onExit, intent }: { onExit: () => void; int
 
   // canvas text needs the web fonts loaded before the first paint
   useEffect(() => {
-    const fonts = ['400 40px Vazirmatn', '700 40px Vazirmatn'];
+    const fonts = ['400 40px Vazirmatn', '500 40px Vazirmatn', '700 40px Vazirmatn', '500 40px Manrope'];
     Promise.all(fonts.map((f) => document.fonts.load(f)))
       .catch(() => undefined)
       .finally(() => useUi.getState().set({ fontsReady: true }));

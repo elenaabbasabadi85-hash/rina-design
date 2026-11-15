@@ -44,18 +44,19 @@ export function rowOffsets(n: number, cardW: number, gap: number, rtl: boolean):
  */
 export function cardGrid(n: number, portrait: boolean, rtl: boolean, centerY: number) {
   if (!portrait || n <= 3) {
-    const w = n <= 2 ? 1.4 : n === 3 ? 1.1 : n === 4 ? 0.92 : n === 5 ? 0.8 : 0.7;
-    return { w, h: 0.74, cells: rowOffsets(n, w, 0.07, rtl).map((offset) => ({ offset, y: centerY })) };
+    const w = n <= 2 ? 1.4 : n === 3 ? 1.12 : n === 4 ? 0.96 : n === 5 ? 0.88 : 0.76;
+    return { w, h: 0.84, cells: rowOffsets(n, w, 0.07, rtl).map((offset) => ({ offset, y: centerY })) };
   }
   const cols = Math.ceil(n / 2);
   const w = cols <= 2 ? 1.2 : 0.95;
-  const h = 0.66;
+  const h = 0.7;
   const top = rowOffsets(cols, w, 0.07, rtl);
   const bottomCount = n - cols;
   const bottom = rowOffsets(bottomCount, w, 0.07, rtl);
   return {
     w,
     h,
-    cells: [...top.map((offset) => ({ offset, y: centerY + 0.37 })), ...bottom.map((offset) => ({ offset, y: centerY - 0.37 }))],
+    // vertical gap = horizontal gap (0.07 m): one rhythm for the whole grid
+    cells: [...top.map((offset) => ({ offset, y: centerY + (h + 0.07) / 2 })), ...bottom.map((offset) => ({ offset, y: centerY - (h + 0.07) / 2 }))],
   };
 }
