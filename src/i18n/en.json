@@ -10,7 +10,13 @@
     "comingSoon": "3D experience coming soon",
     "heroTitleRich": "Spaces that breathe with <accent>you</accent>",
     "navLabel": "Services",
-    "nav": {"architecture": "Architecture", "interior": "Interior Design", "renovation": "Renovation", "facade": "Façade Design", "portfolio": "Portfolio"},
+    "nav": {
+      "architecture": "Architecture",
+      "interior": "Interior Design",
+      "renovation": "Renovation",
+      "facade": "Façade Design",
+      "portfolio": "Portfolio"
+    },
     "talk": "Let’s Talk"
   },
   "common": {
@@ -74,10 +80,12 @@
     }
   },
   "palettes": {
-    "warm_neutral": "Warm Neutral",
-    "contemporary_mono": "Contemporary Monochrome",
-    "natural_earth": "Natural Earth",
-    "deep_jewel": "Deep Jewel"
+    "warm_neutral": "Warm ivory & oak",
+    "sand_stone": "Sand & limestone",
+    "natural_earth": "Olive & terracotta",
+    "cobalt_marble": "Cobalt & marble",
+    "deep_jewel": "Burgundy & walnut",
+    "contemporary_mono": "Charcoal & stone"
   },
   "sections": {
     "A": "Project details",
@@ -380,7 +388,8 @@
       }
     },
     "C8": {
-      "title": "Which colour palette?"
+      "title": "Which material palette?",
+      "hint": "Hover or tap a palette to see its materials"
     },
     "CF1": {
       "title": "Which facade feels closer to you?",
@@ -423,7 +432,8 @@
       }
     },
     "CF6": {
-      "title": "Which colour palette?"
+      "title": "Which material palette?",
+      "hint": "Hover or tap a palette to see its materials"
     },
     "D1": {
       "title": "Split 10 points between these",
@@ -838,6 +848,9 @@
     "questions": {
       "idle": "To begin, choose “I have a design or renovation” at the welcome station",
       "done": "Questionnaire complete ✓"
+    },
+    "palette": {
+      "boardTitle": "Materials in this palette"
     }
   },
   "email": {
@@ -935,5 +948,35 @@
       "claude": "Analysed with Claude",
       "keywords": "Keyword analysis"
     }
+  },
+  "materials": {
+    "plaster": "Lime plaster",
+    "microcement": "Microcement",
+    "travertine": "Travertine",
+    "limestone": "Limestone",
+    "marble": "Marble",
+    "wood": "Solid wood",
+    "metal": "Brushed metal",
+    "terracotta": "Terracotta tile",
+    "glazed_tile": "Glazed tile",
+    "lacquer": "Lacquered panel"
+  },
+  "colours": {
+    "warm_ivory": "Warm ivory",
+    "sand_beige": "Sand beige",
+    "olive_green": "Olive green",
+    "terracotta": "Terracotta",
+    "deep_burgundy": "Deep burgundy",
+    "cobalt_blue": "Cobalt blue",
+    "warm_taupe": "Warm taupe",
+    "charcoal": "Charcoal",
+    "champagne_bronze": "Champagne bronze",
+    "light_travertine": "Light travertine",
+    "beige_limestone": "Warm beige",
+    "stone_grey": "Stone grey",
+    "white_marble": "White marble",
+    "natural_oak": "Natural oak",
+    "walnut": "Walnut",
+    "smoked_oak": "Smoked oak"
   }
 }

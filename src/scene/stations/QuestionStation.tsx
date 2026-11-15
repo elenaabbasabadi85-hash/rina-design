@@ -1,7 +1,7 @@
 import { useThree } from '@react-three/fiber';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PALETTES, type PaletteId } from '../../config/palettes';
+import { PALETTE_MATERIALS, type PaletteId } from '../../config/palettes';
 import {
   branchOf,
   type Answers,
@@ -18,7 +18,8 @@ import { currentQuestion, progress, sectionProgress } from '../../flow/store';
 import { formatNumber } from '../../i18n/format';
 import { PAIR_ART, drawArt } from '../ui3d/art';
 import { usePhotoVersion } from '../ui3d/photos';
-import { C, checkMark, choiceCard, fitText, paragraph, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
+import { drawBoard, drawMaterial, preloadMaterials, useMaterialVersion } from '../ui3d/materials';
+import { C, canvasDirection, checkMark, choiceCard, fitText, glass, paragraph, paragraphStart, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
 import { GlassPanel, type Region } from '../ui3d/GlassPanel';
 import { cardGrid, PANEL_RADIUS, rowOffsets } from '../ui3d/place';
 
@@ -54,14 +55,24 @@ function sectionKey(q: Question, a: Answers) {
   return q.section === 'B' && branchOf(a) === 'facade' ? 'sections.BF' : `sections.${q.section}`;
 }
 
-function ContinuePill({ enabled, onClick, label }: { enabled: boolean; onClick: () => void; label: string }) {
+function ContinuePill({
+  enabled,
+  onClick,
+  label,
+  at = { angle: A, radius: R - 0.05, y: CONTINUE_Y },
+}: {
+  enabled: boolean;
+  onClick: () => void;
+  label: string;
+  at?: { angle: number; radius: number; y: number; offset?: number };
+}) {
   return (
     <GlassPanel
       label="continue"
       w={1.3}
       h={0.42}
       bare
-      at={{ angle: A, radius: R - 0.05, y: CONTINUE_Y }}
+      at={at}
       deps={[enabled, label]}
       onClick={enabled ? onClick : undefined}
       draw={(g, W, H, s) => {
@@ -104,7 +115,7 @@ export function QuestionStation() {
   return (
     <group>
       <Header q={q} answers={answers} step={prog.step} total={prog.total} />
-      <ProgressDots step={prog.step} total={prog.total} />
+      <ProgressDots step={prog.step} total={prog.total} low={q.type === 'palette'} />
       <QuestionBody key={q.id} q={q} answers={answers} />
     </group>
   );
@@ -139,7 +150,8 @@ function Header({ q, answers, step, total }: { q: Question; answers: Answers; st
   );
 }
 
-function ProgressDots({ step, total }: { step: number; total: number }) {
+function ProgressDots({ step, total, low = false }: { step: number; total: number; low?: boolean }) {
+  const portrait = useThree((st) => st.size.width < st.size.height);
   const rtl = useUi((s) => s.lang) === 'fa';
   return (
     <GlassPanel
@@ -147,7 +159,7 @@ function ProgressDots({ step, total }: { step: number; total: number }) {
       w={2.4}
       h={0.2}
       bare
-      at={{ angle: A, radius: R, y: 0.1 }}
+      at={{ angle: A, radius: R, y: low && portrait ? PALETTE_PORTRAIT.dotsY : 0.1 }}
       deps={[step, total, rtl]}
       draw={(g, W, H) => {
         for (let i = 0; i < total; i++) {
@@ -297,44 +309,169 @@ function drawPictureCard(g: G, W: number, H: number, art: string, photoKey: stri
   fitText(g, label, W / 2, H * 0.855, 32, hot || sel ? UI.champagne : UI.ivory, 500, W - 60);
 }
 
+/** Layout of the material-palette question (metres). Landscape: one row of 6; portrait: 3 × 2. */
+const PALETTE_LANDSCAPE = { cardW: 0.8, cardH: 1.12, gap: 0.07, cardsY: 1.53, boardY: 0.52, boardH: 0.76 };
+const PALETTE_PORTRAIT = { cardW: 1.2, cardH: 1.4, gap: 0.07, row1Y: 1.38, row2Y: -0.15, boardY: -1.4, boardH: 1.0, continueY: -2.25, dotsY: -2.75 };
+
 function Palette({ q, answers }: { q: Question & { options: readonly PaletteId[] }; answers: Answers }) {
   const { t } = useTranslation();
-  const rtl = useUi((s) => s.lang) === 'fa';
+  const lang = useUi((s) => s.lang);
+  const rtl = lang === 'fa';
   const choose = useAdvance(q.id);
-  const offsets = rowOffsets(q.options.length, 0.9, 0.08, rtl);
+  const portrait = useThree((st) => st.size.width < st.size.height);
+  const mat = useMaterialVersion((s) => s.v); // repaint when a texture tile arrives
+  const [hovered, setHovered] = useState<PaletteId | null>(null);
+  const chosen = answers[q.id] as PaletteId | undefined;
+  useEffect(() => preloadMaterials(), []);
+
+  const n = q.options.length;
+  const L = PALETTE_LANDSCAPE;
+  const P = PALETTE_PORTRAIT;
+  const cols = portrait ? Math.ceil(n / 2) : n;
+  const cardW = portrait ? P.cardW : L.cardW;
+  const cardH = portrait ? P.cardH : L.cardH;
+  const rowW = cols * cardW + (cols - 1) * L.gap;
+  const offs = rowOffsets(cols, cardW, L.gap, rtl);
+  const cell = (k: number) =>
+    portrait ? { offset: offs[k % cols]!, y: k < cols ? P.row1Y : P.row2Y } : { offset: offs[k]!, y: L.cardsY };
+
+  // the board shows the hovered palette, else the chosen one
+  const focus = hovered ?? chosen ?? null;
+  const continueW = 1.15;
+  const boardW = portrait ? rowW : rowW - continueW - L.gap;
+  // landscape: board on the reading-start side, «Continue» at the end of the same line
+  const sideways = (rowW - boardW) / 2;
+  const boardOffset = portrait ? 0 : rtl ? sideways : -sideways;
+  const continueOffset = portrait ? 0 : rtl ? -(rowW / 2 - continueW / 2) : rowW / 2 - continueW / 2;
+
   return (
     <group>
       {q.options.map((p, k) => {
         const label = t(`palettes.${p}`);
+        const c = cell(k);
         return (
           <GlassPanel
             key={p}
             label={`palette:${p}`}
-            w={0.9}
-            h={1.05}
-            selected={answers[q.id] === p}
-            at={{ angle: A, radius: R, y: BODY_Y, offset: offsets[k] }}
-            deps={[label]}
-            onClick={() => choose(p)}
-            draw={(g, W, H, s) => {
-              const pad = 42;
-              const colors = PALETTES[p];
-              const sw = (W - 2 * pad) / colors.length;
-              g.save();
-              roundRect(g, pad, pad, W - 2 * pad, H * 0.62, 16);
-              g.clip();
-              colors.forEach((c, i) => {
-                g.fillStyle = c;
-                g.fillRect(pad + i * sw, pad, sw + 1, H * 0.62);
-              });
-              g.restore();
-              if (s.sel) checkMark(g, W - pad + 4, pad + 4, 16, true);
-              fitText(g, label, W / 2, H * 0.86, 29, s.hot || s.sel ? UI.champagne : UI.ivory, 500, W - 50);
-            }}
+            w={cardW}
+            h={cardH}
+            bare
+            selected={chosen === p}
+            at={{ angle: A, radius: R, y: c.y, offset: c.offset }}
+            deps={[label, lang, mat]}
+            onHover={(on) => setHovered((cur) => (on ? p : cur === p ? null : cur))}
+            onClick={() => choose(p, false)}
+            draw={(g, W, H, s) => drawPaletteCard(g, W, H, p, choiceNum(k, lang), label, s.hot, s.sel)}
           />
         );
       })}
+      <MaterialBoard
+        palette={focus}
+        w={boardW}
+        h={portrait ? P.boardH : L.boardH}
+        y={portrait ? P.boardY : L.boardY}
+        offset={boardOffset}
+        twoRows={portrait}
+        mat={mat}
+      />
+      <ContinuePill
+        enabled={!!chosen}
+        label={t('flow.continue')}
+        at={{ angle: A, radius: R - 0.05, y: portrait ? P.continueY : L.boardY, offset: continueOffset }}
+        onClick={() => {
+          if (chosen) flowStore.getState().next();
+        }}
+      />
     </group>
+  );
+}
+
+/** A palette card: number + hairline (like every choice card), a 2 × 2 board of real materials, the name. */
+function drawPaletteCard(g: G, W: number, H: number, p: PaletteId, num: string, label: string, hot: boolean, sel: boolean) {
+  const pad = 16;
+  glass(g, W, H, hot, sel, pad, Math.min(UI.radius, (H - 2 * pad) * 0.2));
+  const rtl = canvasDirection() === 'rtl';
+  const inner = W - 2 * pad;
+  const inset = Math.max(20, inner * 0.1);
+  const xs = rtl ? W - pad - inset : pad + inset;
+  const xe = rtl ? pad + inset : W - pad - inset;
+  const numY = pad + 40;
+  textStart(g, num, xs, numY, 22, UI.ivoryMuted, 400);
+  if (sel) checkMark(g, xe + (rtl ? 12 : -12), numY - 7, 12, true);
+  g.beginPath();
+  g.moveTo(xs, numY + 16);
+  g.lineTo(xe, numY + 16);
+  g.lineWidth = 1.5;
+  g.strokeStyle = 'rgba(255,240,222,0.16)';
+  g.stroke();
+  const bx = pad + inset;
+  const bw = inner - 2 * inset;
+  const by = numY + 30;
+  const nameH = 2 * 22 * 1.28 + 18;
+  const bh = Math.min(bw, H - pad - by - nameH - 10);
+  drawBoard(g, p, bx, by, bw, bh, 6, 10);
+  paragraphStart(g, label, xs, H - pad - 22, 22, hot || sel ? UI.champagne : UI.ivory, 500, bw, 2);
+}
+
+/** The focused palette's four materials, large, each with its material and colour name. */
+function MaterialBoard({
+  palette,
+  w,
+  h,
+  y,
+  offset,
+  twoRows,
+  mat,
+}: {
+  palette: PaletteId | null;
+  w: number;
+  h: number;
+  y: number;
+  offset: number;
+  twoRows: boolean;
+  mat: number;
+}) {
+  const { t } = useTranslation();
+  const lang = useUi((s) => s.lang);
+  const rtl = lang === 'fa';
+  return (
+    <GlassPanel
+      label="material-board"
+      w={w}
+      h={h}
+      at={{ angle: A, radius: R, y, offset }}
+      deps={[palette, lang, mat, twoRows, t]}
+      draw={(g, W, H) => {
+        const pad = 22;
+        const inset = 34;
+        const xs = rtl ? W - pad - inset : pad + inset;
+        if (!palette) {
+          paragraph(g, t('questions.C8.hint'), W / 2, H / 2, 28, UI.ivoryMuted, 400, W - 2 * (pad + inset), 2);
+          return;
+        }
+        textStart(g, `${t('experience.palette.boardTitle')}  ·  ${t(`palettes.${palette}`)}`, xs, pad + 34, 21, UI.champagne, 500, W - 2 * (pad + inset));
+        const items = PALETTE_MATERIALS[palette];
+        const cols = twoRows ? 2 : 4;
+        const rows = twoRows ? 2 : 1;
+        const top = pad + 52;
+        const cellW = (W - 2 * (pad + inset)) / cols;
+        const cellH = (H - top - pad - 10) / rows;
+        const chip = Math.min(cellH - 6, 110);
+        items.forEach((m, i) => {
+          const c = i % cols;
+          const r = Math.floor(i / cols);
+          // cells run from the reading-start side
+          const cx0 = rtl ? W - pad - inset - (c + 1) * cellW : pad + inset + c * cellW;
+          const cy0 = top + r * cellH;
+          const chipX = rtl ? cx0 + cellW - chip : cx0;
+          drawMaterial(g, m, chipX, cy0, chip, chip, 12);
+          const tx = rtl ? chipX - 16 : chipX + chip + 16;
+          const maxW = cellW - chip - 28;
+          textStart(g, t(`materials.${m.kind}`), tx, cy0 + chip / 2 - 4, 25, UI.ivory, 500, maxW);
+          textStart(g, t(`colours.${m.colour}`), tx, cy0 + chip / 2 + 28, 21, UI.ivoryMuted, 400, maxW);
+        });
+      }}
+    />
   );
 }
 

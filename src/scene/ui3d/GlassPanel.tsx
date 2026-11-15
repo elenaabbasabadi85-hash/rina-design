@@ -41,6 +41,8 @@ export interface GlassPanelProps {
   /** Clickable sub-areas in pixel units (for −/+ buttons, grids…) */
   regions?: Region[];
   onRegionClick?: (id: string) => void;
+  /** Told when the pointer enters / leaves this panel (e.g. to show details of the hovered card) */
+  onHover?: (hot: boolean) => void;
   selected?: boolean;
   /** Draw no glass background (content only) */
   bare?: boolean;
@@ -64,6 +66,7 @@ export function GlassPanel({
   onClick,
   regions,
   onRegionClick,
+  onHover,
   selected = false,
   bare = false,
   pxPerM = PX_PER_M,
@@ -142,6 +145,7 @@ export function GlassPanel({
             ? (e) => {
                 e.stopPropagation();
                 setHot(true);
+                onHover?.(true);
                 if (onClick) setCursor(true);
               }
             : undefined
@@ -151,6 +155,7 @@ export function GlassPanel({
             ? () => {
                 setHot(false);
                 setHotRegion(null);
+                onHover?.(false);
                 setCursor(false);
               }
             : undefined
