@@ -19,7 +19,7 @@ import { formatNumber } from '../../i18n/format';
 import { PAIR_ART, drawArt } from '../ui3d/art';
 import { usePhotoVersion } from '../ui3d/photos';
 import { drawBoard, drawMaterial, preloadMaterials, useMaterialVersion } from '../ui3d/materials';
-import { C, canvasDirection, checkMark, choiceCard, fitText, glass, paragraph, paragraphStart, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
+import { C, canvasDirection, checkMark, choiceCard, font, fitText, glass, paragraph, paragraphStart, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
 import { GlassPanel, type Region } from '../ui3d/GlassPanel';
 import { cardGrid, PANEL_RADIUS, rowOffsets } from '../ui3d/place';
 
@@ -159,7 +159,7 @@ function ProgressDots({ step, total, low = false }: { step: number; total: numbe
       w={2.4}
       h={0.2}
       bare
-      at={{ angle: A, radius: R, y: low && portrait ? PALETTE_PORTRAIT.dotsY : 0.1 }}
+      at={{ angle: A, radius: R, y: low ? (portrait ? PALETTE_PORTRAIT.dotsY : PALETTE_LANDSCAPE.dotsY) : 0.1 }}
       deps={[step, total, rtl]}
       draw={(g, W, H) => {
         for (let i = 0; i < total; i++) {
@@ -310,8 +310,8 @@ function drawPictureCard(g: G, W: number, H: number, art: string, photoKey: stri
 }
 
 /** Layout of the material-palette question (metres). Landscape: one row of 6; portrait: 3 × 2. */
-const PALETTE_LANDSCAPE = { cardW: 0.8, cardH: 1.12, gap: 0.07, cardsY: 1.53, boardY: 0.52, boardH: 0.76 };
-const PALETTE_PORTRAIT = { cardW: 1.2, cardH: 1.4, gap: 0.07, row1Y: 1.38, row2Y: -0.15, boardY: -1.4, boardH: 1.0, continueY: -2.25, dotsY: -2.75 };
+const PALETTE_LANDSCAPE = { cardW: 0.8, cardH: 1.08, gap: 0.07, cardsY: 1.56, boardY: 0.5, boardH: 0.96, dotsY: -0.12 };
+const PALETTE_PORTRAIT = { cardW: 1.2, cardH: 1.08, gap: 0.07, row1Y: 1.52, row2Y: 0.37, boardY: -0.66, boardH: 0.92, continueY: -1.5, dotsY: -1.22 };
 
 function Palette({ q, answers }: { q: Question & { options: readonly PaletteId[] }; answers: Answers }) {
   const { t } = useTranslation();
@@ -456,19 +456,42 @@ function MaterialBoard({
         const top = pad + 52;
         const cellW = (W - 2 * (pad + inset)) / cols;
         const cellH = (H - top - pad - 10) / rows;
-        const chip = Math.min(cellH - 6, 110);
+        const beside = twoRows; // portrait: chip beside the names · landscape: a wide chip above them
+        const chip = beside ? Math.min(cellH - 6, 110, cellW * 0.4) : 0;
+        const gutter = 18; // space between cells
+        const maxW = beside ? cellW - chip - 28 : cellW - gutter;
+        // one size for all four names (and one for the colours), the largest that fits every one
+        const fit = (keys: string[], size: number, weight: number) => {
+          let k = size;
+          for (; k > 14; k -= 1) {
+            font(g, k, weight);
+            if (keys.every((s) => g.measureText(s).width <= maxW)) break;
+          }
+          return k;
+        };
+        const nameSize = fit(items.map((m) => t(`materials.${m.kind}`)), twoRows ? 23 : 25, 500);
+        const colourSize = fit(items.map((m) => t(`colours.${m.colour}`)), twoRows ? 19 : 21, 400);
         items.forEach((m, i) => {
           const c = i % cols;
           const r = Math.floor(i / cols);
           // cells run from the reading-start side
           const cx0 = rtl ? W - pad - inset - (c + 1) * cellW : pad + inset + c * cellW;
           const cy0 = top + r * cellH;
-          const chipX = rtl ? cx0 + cellW - chip : cx0;
-          drawMaterial(g, m, chipX, cy0, chip, chip, 12);
-          const tx = rtl ? chipX - 16 : chipX + chip + 16;
-          const maxW = cellW - chip - 28;
-          textStart(g, t(`materials.${m.kind}`), tx, cy0 + chip / 2 - 4, 25, UI.ivory, 500, maxW);
-          textStart(g, t(`colours.${m.colour}`), tx, cy0 + chip / 2 + 28, 21, UI.ivoryMuted, 400, maxW);
+          if (beside) {
+            const chipX = rtl ? cx0 + cellW - chip : cx0;
+            drawMaterial(g, m, chipX, cy0, chip, chip, 12);
+            const tx = rtl ? chipX - 16 : chipX + chip + 16;
+            textStart(g, t(`materials.${m.kind}`), tx, cy0 + chip / 2 - 4, nameSize, UI.ivory, 500, maxW);
+            textStart(g, t(`colours.${m.colour}`), tx, cy0 + chip / 2 + nameSize + 4, colourSize, UI.ivoryMuted, 400, maxW);
+          } else {
+            const chipW = cellW - gutter;
+            const chipH = cellH - nameSize - colourSize - 26;
+            const chipX = rtl ? cx0 + gutter : cx0;
+            drawMaterial(g, m, chipX, cy0, chipW, chipH, 12);
+            const tx = rtl ? chipX + chipW : chipX;
+            textStart(g, t(`materials.${m.kind}`), tx, cy0 + chipH + nameSize + 6, nameSize, UI.ivory, 500, maxW);
+            textStart(g, t(`colours.${m.colour}`), tx, cy0 + chipH + nameSize + colourSize + 12, colourSize, UI.ivoryMuted, 400, maxW);
+          }
         });
       }}
     />

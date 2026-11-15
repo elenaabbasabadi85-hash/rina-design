@@ -128,3 +128,12 @@ npm run assets
 | `references/home/hero-reference.png` (فقط مرجع طراحی، منتشر نمی‌شود) | تصویر خود الینا | مالک: الینا |
 | `public/assets/hero/guide-mask{,-mobile}.png` (شکل خانم برای عبور نوار از پشتش؛ از `references/home/hero-mask.png`) | ساخته‌شده محلی از تصویر خود الینا با `scripts/hero-mask.py` و مدل U²-Net human seg (rembg، Apache-2.0)؛ خود مدل در پروژه نیست | مالک تصویر: الینا |
 | `public/fonts/vazirmatn-500.woff2` | Vazirmatn از Fontsource (`@fontsource/vazirmatn` 5.3.0، زیرمجموعه‌ی عربی، همان منبع ۴۰۰ و ۷۰۰) | SIL OFL 1.1 |
+| `public/assets/materials/plaster.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Plaster001: https://ambientcg.com/view?id=Plaster001 | CC0 1.0 |
+| `public/assets/materials/microcement.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Concrete034: https://ambientcg.com/view?id=Concrete034 | CC0 1.0 |
+| `public/assets/materials/travertine.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Travertine009: https://ambientcg.com/view?id=Travertine009 | CC0 1.0 |
+| `public/assets/materials/limestone.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Travertine004: https://ambientcg.com/view?id=Travertine004 | CC0 1.0 |
+| `public/assets/materials/marble.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Marble012: https://ambientcg.com/view?id=Marble012 | CC0 1.0 |
+| `public/assets/materials/wood.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Wood049: https://ambientcg.com/view?id=Wood049 | CC0 1.0 |
+| `public/assets/materials/metal.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Metal009: https://ambientcg.com/view?id=Metal009 | CC0 1.0 |
+| `public/assets/materials/terracotta.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، GlazedTerracotta001: https://ambientcg.com/view?id=GlazedTerracotta001 | CC0 1.0 |
+| `public/assets/materials/glazed_tile.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، GlazedTerracotta002: https://ambientcg.com/view?id=GlazedTerracotta002 | CC0 1.0 |
