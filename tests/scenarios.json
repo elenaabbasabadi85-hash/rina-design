@@ -176,7 +176,7 @@
     },
     "expect": {
       "persona": "warm_contemporary", "tier": "standard",
-      "estimate": { "min": 44000000, "max": 79000000, "weeks": [3, 5] },
+      "estimate": { "min": 50000000, "max": 79000000, "weeks": [3, 5] },
       "lines": ["need_circulation", "layout_semi_open", "exercise", "space_kitchen"],
       "flags": []
     }

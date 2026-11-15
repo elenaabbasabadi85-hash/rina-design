@@ -18,7 +18,7 @@ import { currentQuestion, progress, sectionProgress } from '../../flow/store';
 import { formatNumber } from '../../i18n/format';
 import { PAIR_ART, drawArt } from '../ui3d/art';
 import { usePhotoVersion } from '../ui3d/photos';
-import { C, fitText, paragraph, pill, roundButton, roundRect, text, textStart, type G } from '../ui3d/canvas2d';
+import { C, checkMark, choiceCard, fitText, paragraph, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
 import { GlassPanel, type Region } from '../ui3d/GlassPanel';
 import { cardGrid, PANEL_RADIUS, rowOffsets } from '../ui3d/place';
 
@@ -43,6 +43,11 @@ function useAdvance(qid: string) {
       flowStore.getState().next();
     }, AUTO_ADVANCE_MS);
   };
+}
+
+/** "(01)" / "(۰۱)": the small reference number of a choice card */
+export function choiceNum(k: number, lang: 'fa' | 'en') {
+  return `(${formatNumber(Math.floor((k + 1) / 10), lang)}${formatNumber((k + 1) % 10, lang)})`;
 }
 
 function sectionKey(q: Question, a: Answers) {
@@ -183,7 +188,8 @@ function QuestionBody({ q, answers }: { q: Question; answers: Answers }) {
 
 function SingleOrMulti({ q, answers, multi }: { q: Question & { options: readonly string[] }; answers: Answers; multi: boolean }) {
   const { t } = useTranslation();
-  const rtl = useUi((s) => s.lang) === 'fa';
+  const lang = useUi((s) => s.lang);
+  const rtl = lang === 'fa';
   const choose = useAdvance(q.id);
   const current = answers[q.id];
   const [picked, setPicked] = useState<string[]>(Array.isArray(current) ? current : []);
@@ -203,14 +209,15 @@ function SingleOrMulti({ q, answers, multi }: { q: Question & { options: readonl
             label={`option:${opt}`}
             w={grid.w}
             h={grid.h}
+            bare
             selected={sel}
             at={{ angle: A, radius: R, y: grid.cells[k]!.y, offset: grid.cells[k]!.offset }}
-            deps={[label]}
+            deps={[label, lang]}
             onClick={() => {
               if (!multi) return choose(opt);
               setPicked((p) => (p.includes(opt) ? p.filter((x) => x !== opt) : p.length < max ? [...p, opt] : [...p.slice(1), opt]));
             }}
-            draw={(g, W, H, s) => paragraph(g, label, W / 2, H / 2, 36, s.hot || s.sel ? C.accent : C.white, true, W - 60, 3)}
+            draw={(g, W, H, s) => choiceCard(g, W, H, { num: choiceNum(k, lang), label, hot: s.hot, sel: s.sel, check: multi })}
           />
         );
       })}
@@ -253,7 +260,7 @@ function Pair({ q, answers }: { q: Question; answers: Answers }) {
             at={{ angle: A, radius: R, y: BODY_Y - 0.02, offset: rtl ? side.offset : -side.offset }}
             deps={[label, side.art, sample, photos]}
             onClick={() => choose(side.id)}
-            draw={(g, W, H, s) => drawPictureCard(g, W, H, side.art, `${q.id}.${side.id}`, label, sample, s.hot || s.sel)}
+            draw={(g, W, H, s) => drawPictureCard(g, W, H, side.art, `${q.id}.${side.id}`, label, sample, s.hot, s.sel)}
           />
         );
       })}
@@ -273,7 +280,7 @@ function Pair({ q, answers }: { q: Question; answers: Answers }) {
   );
 }
 
-function drawPictureCard(g: G, W: number, H: number, art: string, photoKey: string, label: string, sample: string, hot: boolean) {
+function drawPictureCard(g: G, W: number, H: number, art: string, photoKey: string, label: string, sample: string, hot: boolean, sel = false) {
   const pad = 40;
   const ih = H * 0.66;
   g.save();
@@ -286,7 +293,8 @@ function drawPictureCard(g: G, W: number, H: number, art: string, photoKey: stri
   roundRect(g, pad + 10, pad + 10, 150, 36, 18);
   g.fill();
   fitText(g, sample, pad + 85, pad + 35, 20, C.ivory, false, 140);
-  fitText(g, label, W / 2, H * 0.855, 34, hot ? C.accent : C.white, true, W - 60);
+  if (sel) checkMark(g, W - pad - 26, pad + 28, 17, true);
+  fitText(g, label, W / 2, H * 0.855, 32, hot || sel ? UI.champagne : UI.ivory, 500, W - 60);
 }
 
 function Palette({ q, answers }: { q: Question & { options: readonly PaletteId[] }; answers: Answers }) {
@@ -320,7 +328,8 @@ function Palette({ q, answers }: { q: Question & { options: readonly PaletteId[]
                 g.fillRect(pad + i * sw, pad, sw + 1, H * 0.62);
               });
               g.restore();
-              fitText(g, label, W / 2, H * 0.86, 30, s.hot || s.sel ? C.accent : C.white, true, W - 50);
+              if (s.sel) checkMark(g, W - pad + 4, pad + 4, 16, true);
+              fitText(g, label, W / 2, H * 0.86, 29, s.hot || s.sel ? UI.champagne : UI.ivory, 500, W - 50);
             }}
           />
         );
@@ -504,11 +513,12 @@ function Location({ answers }: { answers: Answers }) {
               key={k}
               label={`option:${k}`}
               w={1.4}
-              h={0.74}
+              h={0.84}
+              bare
               at={{ angle: A, radius: R, y: BODY_Y, offset: offsets[i] }}
-              deps={[label]}
+              deps={[label, lang]}
               onClick={() => setKind(k)}
-              draw={(g, W, H, s) => paragraph(g, label, W / 2, H / 2, 40, s.hot ? C.accent : C.white, true, W - 60)}
+              draw={(g, W, H, s) => choiceCard(g, W, H, { num: choiceNum(i, lang), label, hot: s.hot, sel: current?.kind === k })}
             />
           );
         })}

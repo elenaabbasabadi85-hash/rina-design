@@ -3,6 +3,7 @@ import { SAMPLE_RATE_TABLE } from '../src/config/rates';
 import {
   estimate,
   estimateInputFromAnswers,
+  MIN_FEE,
   suggestQualityTier,
   tomanToUsd,
   zoneOf,
@@ -21,7 +22,7 @@ describe('estimate: quantity × [min, max] × zone', () => {
   // expected values worked out by hand from src/config/rates.ts (million toman × quantity × zone, rounded to the million)
   const cases: [string, EstimateInput, [number, number], [number, number] | null][] = [
     ['interior design, std, 100 m², district 10', { workType: 'interior_design', quantity: 100, zone: 'tehran_9_15', tier: 'standard' }, [100e6, 180e6], [6, 10]],
-    ['interior design, economy, 60 m², district 2', { workType: 'interior_design', quantity: 60, zone: 'tehran_1_3', tier: 'economy' }, [39e6, 62e6], [3, 5]], // 62.4 → 62
+    ['interior design, economy, 60 m², district 2', { workType: 'interior_design', quantity: 60, zone: 'tehran_1_3', tier: 'economy' }, [50e6, 62e6], [3, 5]], // 39 → studio minimum 50; 62.4 → 62
     ['interior design, luxury, 300 m² (band edge → 300+)', { workType: 'interior_design', quantity: 300, zone: 'tehran_9_15', tier: 'luxury' }, [750e6, 1350e6], [16, 24]],
     ['interior renovation, std, 79 m² (just under 80)', { workType: 'interior_renovation', quantity: 79, zone: 'tehran_16_22', tier: 'standard' }, [2765e6, 3950e6], [8, 12]],
     ['interior renovation, luxury, 150 m² province', { workType: 'interior_renovation', quantity: 150, zone: 'province', tier: 'luxury' }, [7650e6, 11475e6], [16, 26]],
@@ -168,4 +169,58 @@ describe('suggestQualityTier', () => {
 describe('tomanToUsd', () => {
   it('converts and rounds', () => expect(tomanToUsd(1_000_000_000, 100_000)).toBe(10_000));
   it('no rate → undefined', () => expect(tomanToUsd(1_000_000, 0)).toBeUndefined());
+});
+
+describe('studio minimum: 50M toman, × floors for facade work (Elena, 23 Aban 1405)', () => {
+  const WORKS = ['interior_design', 'interior_renovation', 'facade_design', 'facade_renovation', 'full_building'] as const;
+  const ZONES = ['tehran_1_3', 'tehran_4_8', 'tehran_9_15', 'tehran_16_22', 'province'] as const;
+  const TIERS = ['economy', 'standard', 'luxury'] as const;
+
+  it('no estimate is ever below the minimum, at either end, for any work type, zone, tier or size', () => {
+    for (const workType of WORKS)
+      for (const zone of ZONES)
+        for (const tier of TIERS)
+          for (const quantity of [1, 2, 3, 7, 10, 25, 40, 60, 120, 500]) {
+            const r = ok({ workType, quantity, zone, tier });
+            const floor = MIN_FEE * (r.unit === 'floor' ? quantity : 1);
+            expect(r.cost.min).toBeGreaterThanOrEqual(floor);
+            expect(r.cost.max).toBeGreaterThanOrEqual(r.cost.min);
+          }
+  });
+
+  it('small interior design job: both ends raised to 50M and flagged', () => {
+    const r = ok({ workType: 'interior_design', quantity: 20, zone: 'province', tier: 'economy' }); // 8.5–13.6M raw
+    expect(r.cost).toEqual({ min: 50e6, max: 50e6 });
+    expect(r.minimumApplied).toBe(true);
+  });
+
+  it('facade design, economy, 3 floors, province: 50M × 3 after the zone coefficient', () => {
+    const r = ok({ workType: 'facade_design', quantity: 3, zone: 'province', tier: 'economy' }); // raw 64–102M
+    expect(r.cost).toEqual({ min: 150e6, max: 150e6 });
+    expect(r.minimumApplied).toBe(true);
+  });
+
+  it('only the low end is raised when the high end is already above the minimum', () => {
+    const r = ok({ workType: 'facade_design', quantity: 1, zone: 'tehran_9_15', tier: 'economy' }); // raw 25–40M
+    expect(r.cost).toEqual({ min: 50e6, max: 50e6 });
+    const r2 = ok({ workType: 'interior_design', quantity: 60, zone: 'tehran_1_3', tier: 'economy' }); // raw 39–62M
+    expect(r2.cost).toEqual({ min: 50e6, max: 62e6 });
+  });
+
+  it('jobs above the minimum are unchanged and not flagged', () => {
+    const r = ok({ workType: 'interior_design', quantity: 100, zone: 'tehran_9_15', tier: 'standard' });
+    expect(r.cost).toEqual({ min: 100e6, max: 180e6 });
+    expect(r.minimumApplied).toBe(false);
+  });
+
+  it('still holds after the office lowers rates in /admin', () => {
+    const cheap: RateTable = {
+      ...T,
+      rates: T.rates.map((row) => ({ ...row, min: 1_000, max: 2_000 })),
+    };
+    const r = ok({ workType: 'facade_renovation', quantity: 4, zone: 'province', tier: 'luxury' }, cheap);
+    expect(r.cost).toEqual({ min: 200e6, max: 200e6 });
+    const r2 = ok({ workType: 'full_building', quantity: 900, zone: 'tehran_16_22', tier: 'standard' }, cheap);
+    expect(r2.cost).toEqual({ min: 50e6, max: 50e6 });
+  });
 });

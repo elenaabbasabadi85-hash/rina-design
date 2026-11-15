@@ -3,6 +3,7 @@ import { buildBrief } from '../brief/buildBrief';
 import { PALETTES } from '../config/palettes';
 import { isComplete, type Answers, type CountersValue, type LocationValue } from '../config/questions';
 import type { EstimateResult } from '../estimate/engine';
+import { millionRange, minimumNote } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import type { StoredLead } from './leadStore';
 
@@ -51,6 +52,8 @@ export function insightText(i: Insight, t: Translate): string {
 export interface EstimateSummary {
   /** "۴۵۰ تا ۶۰۰ میلیون تومان" */
   range: string;
+  /** "includes the studio minimum…" when the 50M minimum raised the range, else null */
+  minimum: string | null;
   tier: string;
   quantity: string;
   coefficient: string;
@@ -115,7 +118,8 @@ export function summarizeEstimate(est: EstimateResult | null, t: Translate): Est
   if (est?.status !== 'ok') return null;
   const s = (k: string, o?: Record<string, unknown>) => String(t(k, o));
   return {
-    range: s('experience.estimateCard.millionRange', { min: n(est.cost.min / 1e6), max: n(est.cost.max / 1e6) }),
+    range: millionRange(est, t, n),
+    minimum: minimumNote(est, t, n),
     tier: s(`estimate.tiers.${est.tier}`),
     quantity: `${n(est.quantity)} ${s(`units.${est.unit}`)}`,
     coefficient: `× ${n(est.coefficient)}`,

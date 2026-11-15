@@ -231,7 +231,9 @@ function estimate() {
   const j = JOB[A.job], q = +A.area || 0;
   const r = j.k === 'in' ? (j.reno ? RATES.inReno : RATES.in) : j.k === 'fa' ? (j.reno ? RATES.faReno : RATES.fa) : RATES.full;
   const reg = A.city === 1 ? 0.85 : (+A.region <= 3 ? 1.3 : +A.region <= 6 ? 1.15 : 1.0);
-  const [lo, hi] = r[tier].map(v => v * q * reg);
+  // studio minimum: 50M toman (× floors for facade work), after the zone coefficient, both ends
+  const minF = 50e6 * (j.k === 'fa' ? q : 1);
+  const [lo, hi] = r[tier].map(v => Math.max(v * q * reg, minF));
   let wk;
   if (j.k === 'fa') wk = j.reno ? (q <= 3 ? [8, 12] : q <= 6 ? [12, 18] : [16, 26]) : q <= 3 ? [4, 7] : q <= 6 ? [7, 11] : [10, 16];
   else if (j.k === 'full') wk = q <= 300 ? [8, 14] : q <= 800 ? [12, 20] : [16, 28];

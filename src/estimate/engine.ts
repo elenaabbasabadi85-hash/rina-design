@@ -61,11 +61,24 @@ export type EstimateResult =
       weeks: { min: number; max: number } | null;
       /** True if the rate or the duration band used is a sample → show the "demo rates" label */
       isSample: boolean;
+      /** True if the studio minimum ({@link MIN_FEE} × floors) raised either end of the range */
+      minimumApplied: boolean;
     }
   | { status: 'unavailable'; reason: 'no_rate' | 'invalid_quantity' | 'no_zone' };
 
 export const ROUND_TO = 1_000_000;
 const roundTo = (v: number) => Math.round(v / ROUND_TO) * ROUND_TO;
+
+/**
+ * Studio minimum (Elena, 23 Aban 1405): no estimate is ever below 50 million toman, for every work
+ * type; for jobs counted in floors (facade) the minimum is 50M × floors. Applied in the engine, after
+ * the zone coefficient and to both ends of the range, so it also holds after rate edits in /admin.
+ */
+export const MIN_FEE = 50_000_000;
+
+export function minimumFor(unit: Unit, quantity: number): number {
+  return MIN_FEE * (unit === 'floor' ? quantity : 1);
+}
 
 export function zoneOf(location: LocationValue | undefined): ZoneGroup | undefined {
   if (!location) return undefined;
@@ -90,15 +103,20 @@ export function estimate(input: EstimateInput, table: RateTable): EstimateResult
     (b) => b.workType === workType && quantity >= b.from && (b.to === null || quantity < b.to),
   );
 
+  const floor = minimumFor(rate.unit, quantity);
+  const rawMin = roundTo(quantity * rate.min * coefficient);
+  const rawMax = roundTo(quantity * rate.max * coefficient);
+
   return {
     status: 'ok',
     tier,
     unit: rate.unit,
     quantity,
     coefficient,
-    cost: { min: roundTo(quantity * rate.min * coefficient), max: roundTo(quantity * rate.max * coefficient) },
+    cost: { min: Math.max(rawMin, floor), max: Math.max(rawMax, floor) },
     weeks: band ? { min: band.minWeeks, max: band.maxWeeks } : null,
     isSample: rate.isSample || (band?.isSample ?? false),
+    minimumApplied: rawMin < floor,
   };
 }
 

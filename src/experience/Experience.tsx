@@ -13,6 +13,7 @@ import { WelcomeStation } from '../scene/stations/WelcomeStation';
 import { setCanvasLanguage } from '../scene/ui3d/canvas2d';
 import { music } from './audio';
 import { activeAdjustments } from '../analysis/contract';
+import type { WorkType } from '../config/questions';
 import { buildBrief } from '../brief/buildBrief';
 import { analysisOf, currentQuestion } from '../flow/store';
 import { flowStore, STAGE_VIEW } from './flow';
@@ -27,7 +28,13 @@ import { ROOM, useUi } from './uiStore';
  */
 const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
 
-export default function Experience({ onExit }: { onExit: () => void }) {
+/**
+ * Where the homepage asked to land: the portfolio, or the consultation (optionally with the work type
+ * the visitor picked in the homepage nav, preselected on A1 — still visible and changeable there).
+ */
+export type EntryIntent = { kind: 'portfolio' } | { kind: 'consult'; workType?: WorkType };
+
+export default function Experience({ onExit, intent }: { onExit: () => void; intent?: EntryIntent }) {
   const { i18n } = useTranslation();
 
   // language → canvas text direction/font + repaint
@@ -44,7 +51,7 @@ export default function Experience({ onExit }: { onExit: () => void }) {
 
   // canvas text needs the web fonts loaded before the first paint
   useEffect(() => {
-    const fonts = ['400 40px Vazirmatn', '700 40px Vazirmatn'];
+    const fonts = ['400 40px Vazirmatn', '500 40px Vazirmatn', '700 40px Vazirmatn', '500 40px Manrope'];
     Promise.all(fonts.map((f) => document.fonts.load(f)))
       .catch(() => undefined)
       .finally(() => useUi.getState().set({ fontsReady: true }));
@@ -53,6 +60,16 @@ export default function Experience({ onExit }: { onExit: () => void }) {
   // resume where the client was (session storage) and lock page scroll
   useEffect(() => {
     useUi.getState().goView(STAGE_VIEW[flowStore.getState().stage]);
+    if (intent?.kind === 'portfolio') useUi.getState().goView('portfolio');
+    else if (intent?.kind === 'consult') {
+      music.start(useUi.getState().muted); // the homepage click is the user gesture
+      const flow = flowStore.getState();
+      if (flow.stage === 'welcome') {
+        flow.start();
+        if (intent.workType) flowStore.getState().answer('A1', intent.workType);
+      }
+      // a visitor already in the middle of the flow simply resumes where they were
+    }
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {

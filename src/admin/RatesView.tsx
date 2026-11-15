@@ -4,7 +4,8 @@ import type { QualityTier } from '../config/personas';
 import type { WorkType } from '../config/questions';
 import { RATE_LIMITS, rateStore, useRateTable, validZone, ZONE_LIMITS } from '../config/rateStore';
 import { SAMPLE_RATE_TABLE } from '../config/rates';
-import { estimate, type RateTable, type ZoneGroup } from '../estimate/engine';
+import { estimate, MIN_FEE, type RateTable, type ZoneGroup } from '../estimate/engine';
+import { millionRange } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import { parseLocalizedNumber } from '../lib/digits';
 import { btnGhost, btnPrimary, card, input } from './ui';
@@ -190,13 +191,15 @@ export function RatesView({ notice, onToast }: { notice: string; onToast: (msg: 
                     })}
                   </td>
                   <td className="py-2 text-end font-bold whitespace-nowrap text-accent" data-testid={`example-${w}`}>
-                    {r?.status === 'ok' ? t('experience.estimateCard.millionRange', { min: fa(r.cost.min / 1e6), max: fa(r.cost.max / 1e6) }) : '—'}
+                    {r?.status === 'ok' ? millionRange(r, t, fa) : '—'}
+                    {r?.status === 'ok' && r.minimumApplied && <span className="ms-1 text-ink-muted">*</span>}
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        <p className="mt-3 text-[13px] text-ink-muted">{t('admin.rates.minimumRule', { amount: fa(MIN_FEE / 1e6) })}</p>
       </section>
 
       {/* In the page flow, after the last card, so it never hides a row; it floats at the bottom of the
