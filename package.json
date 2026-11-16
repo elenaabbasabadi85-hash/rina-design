@@ -13,6 +13,7 @@
     "build:class": "npm run typecheck && vite build --mode class",
     "assets": "tsx scripts/process-assets.ts",
     "hero": "tsx scripts/hero-image.ts",
+    "materials": "tsx scripts/material-textures.ts",
     "seed": "tsx scripts/seed.ts",
     "shot": "tsx scripts/screenshot.ts",
     "walk": "tsx scripts/walkthrough.ts",

@@ -10,7 +10,13 @@
     "comingSoon": "تجربه سه‌بعدی به‌زودی",
     "heroTitleRich": "فضایی که <accent>با شما</accent> نفس می‌کشد",
     "navLabel": "خدمات",
-    "nav": {"architecture": "معماری", "interior": "طراحی داخلی", "renovation": "بازسازی", "facade": "طراحی نما", "portfolio": "نمونه‌کارها"},
+    "nav": {
+      "architecture": "معماری",
+      "interior": "طراحی داخلی",
+      "renovation": "بازسازی",
+      "facade": "طراحی نما",
+      "portfolio": "نمونه‌کارها"
+    },
     "talk": "گفت‌وگو کنیم"
   },
   "common": {
@@ -74,10 +80,12 @@
     }
   },
   "palettes": {
-    "warm_neutral": "خنثی گرم",
-    "contemporary_mono": "مونوکروم معاصر",
-    "natural_earth": "خاکی طبیعی",
-    "deep_jewel": "جواهری عمیق"
+    "warm_neutral": "عاجی گرم و بلوط",
+    "sand_stone": "بژ شنی و سنگ آهک",
+    "natural_earth": "زیتونی و سفال",
+    "cobalt_marble": "کبالت و مرمر",
+    "deep_jewel": "شرابی و گردو",
+    "contemporary_mono": "زغالی و سنگ"
   },
   "sections": {
     "A": "مشخصات پروژه",
@@ -380,7 +388,8 @@
       }
     },
     "C8": {
-      "title": "کدام پالت رنگ؟"
+      "title": "کدام پالت متریال و رنگ؟",
+      "hint": "روی هر پالت بروید یا آن را لمس کنید تا متریال‌هایش را ببینید"
     },
     "CF1": {
       "title": "کدام نما به شما نزدیک‌تر است؟",
@@ -423,7 +432,8 @@
       }
     },
     "CF6": {
-      "title": "کدام پالت رنگ؟"
+      "title": "کدام پالت متریال و رنگ؟",
+      "hint": "روی هر پالت بروید یا آن را لمس کنید تا متریال‌هایش را ببینید"
     },
     "D1": {
       "title": "۱۰ امتیاز را بین این‌ها تقسیم کنید",
@@ -838,6 +848,9 @@
     "questions": {
       "idle": "برای شروع، از ایستگاه خوشامد «طراحی یا بازسازی دارم» را بزنید",
       "done": "پرسشنامه کامل شد ✓"
+    },
+    "palette": {
+      "boardTitle": "متریال‌های این پالت"
     }
   },
   "email": {
@@ -1034,5 +1047,35 @@
       "claude": "تحلیل با Claude",
       "keywords": "تحلیل کلیدواژه‌ای"
     }
+  },
+  "materials": {
+    "plaster": "گچ آهکی",
+    "microcement": "میکروسمنت",
+    "travertine": "تراورتن",
+    "limestone": "سنگ آهک",
+    "marble": "مرمر",
+    "wood": "چوب طبیعی",
+    "metal": "فلز براش‌خورده",
+    "terracotta": "کاشی سفالی",
+    "glazed_tile": "کاشی لعابی",
+    "lacquer": "پنل لاکی"
+  },
+  "colours": {
+    "warm_ivory": "عاجی گرم",
+    "sand_beige": "بژ شنی",
+    "olive_green": "سبز زیتونی",
+    "terracotta": "سفالی",
+    "deep_burgundy": "شرابی تیره",
+    "cobalt_blue": "آبی کبالت",
+    "warm_taupe": "طوسی گرم",
+    "charcoal": "زغالی",
+    "champagne_bronze": "برنز شامپاینی",
+    "light_travertine": "تراورتن روشن",
+    "beige_limestone": "بژ گرم",
+    "stone_grey": "طوسی سنگی",
+    "white_marble": "مرمر سفید",
+    "natural_oak": "بلوط طبیعی",
+    "walnut": "گردویی",
+    "smoked_oak": "بلوط دودی"
   }
 }

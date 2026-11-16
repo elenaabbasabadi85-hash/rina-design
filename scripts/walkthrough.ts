@@ -132,7 +132,14 @@ for (let guard = 0; guard < 60; guard++) {
       await click(`pair:${want as string}`);
       break;
     case 'palette':
+      // the material board shows the palette's materials; choosing no longer advances on its own
       await click(`palette:${want as string}`);
+      await sleep(400);
+      if (!shotTaken.has('palette-chosen')) {
+        shotTaken.add('palette-chosen');
+        await shot(`q-palette-${q.id}-chosen`);
+      }
+      await click('continue');
       break;
     case 'multi':
       for (const o of want as string[]) await click(`option:${o}`);

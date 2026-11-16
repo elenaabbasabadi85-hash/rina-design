@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeAdjustments, analysisFor } from '../../analysis/contract';
 import { buildBrief, type DesignBrief } from '../../brief/buildBrief';
@@ -14,7 +14,8 @@ import { stationRotation } from '../atrium/stops';
 import { formatNumber } from '../../i18n/format';
 import { drawArt } from '../ui3d/art';
 import { usePhotoVersion } from '../ui3d/photos';
-import { C, canvasDirection, fitText, font, pill, roundRect, swatches, text, wrapLines, type G } from '../ui3d/canvas2d';
+import { C, canvasDirection, fitText, font, pill, roundRect, text, wrapLines, type G } from '../ui3d/canvas2d';
+import { drawChipRow, preloadMaterials, useMaterialVersion } from '../ui3d/materials';
 import { GlassPanel } from '../ui3d/GlassPanel';
 import { PANEL_RADIUS, placement } from '../ui3d/place';
 import { BRIEF_ANGLE, BRIEF_CARD, FRAME, PORTFOLIO_ANGLE, PORTFOLIO_FRAMES } from './portfolioLayout';
@@ -288,6 +289,8 @@ function BriefCard({ brief }: { brief: DesignBrief }) {
   const materials = t(brief.materialsKey, { returnObjects: true }) as unknown as string[];
   const chosen = brief.palette.chosen;
   const suggested = brief.palette.suggested;
+  const mat = useMaterialVersion((s) => s.v); // repaint when a material texture arrives
+  useEffect(() => preloadMaterials(), []);
 
   return (
     <GlassPanel
@@ -296,7 +299,7 @@ function BriefCard({ brief }: { brief: DesignBrief }) {
       h={BRIEF_CARD.h}
       pxPerM={BRIEF_CARD.pxPerM}
       at={{ angle: BRIEF_ANGLE, radius: R, y: 1.62 }}
-      deps={[brief, lang, t]}
+      deps={[brief, lang, t, mat]}
       draw={(g, W, H) => {
         const colW = W * 0.44;
         // reading-start column (right in RTL): design direction · other column: space programme
@@ -328,12 +331,12 @@ function BriefCard({ brief }: { brief: DesignBrief }) {
         if (chosen && chosen !== suggested) {
           const xa = xDir + (rtl ? 1 : -1) * colW * 0.25;
           const xb = xDir - (rtl ? 1 : -1) * colW * 0.25;
-          swatches(g, PALETTES[chosen], xa, H * 0.825, 15, 6);
-          swatches(g, PALETTES[suggested], xb, H * 0.825, 15, 6);
+          drawChipRow(g, chosen, xa, H * 0.825, 30, 6);
+          drawChipRow(g, suggested, xb, H * 0.825, 30, 6);
           text(g, t('brief.paletteChosen'), xa, H * 0.875, 20, C.muted);
           text(g, t('brief.paletteSuggested'), xb, H * 0.875, 20, C.muted);
         } else {
-          swatches(g, PALETTES[chosen ?? suggested], xDir, H * 0.835, 17, 8);
+          drawChipRow(g, chosen ?? suggested, xDir, H * 0.835, 36, 8);
         }
 
         // 2. space programme
