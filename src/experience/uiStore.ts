@@ -63,6 +63,16 @@ interface UiState {
   draft: string;
   /** Atrium only: section stop (1–3) picked in the station bar while not answering that section */
   navStop: number | null;
+  /** «ویرایش پاسخ‌ها»: the answer summary is open */
+  summaryOpen: boolean;
+  /** Editing one answer from the summary: where to return once the questionnaire is complete again */
+  editReturn: 'brief' | 'estimate' | null;
+  /** «پروژه‌های من» is open */
+  projectsOpen: boolean;
+  /** A read-only look at another project of this visit (its id), or null */
+  viewProject: string | null;
+  /** Short message (an i18n key) shown for a few seconds, e.g. a changed answer changed the next questions */
+  notice: string | null;
   set: (p: Partial<UiState>) => void;
   goView: (v: View, navStop?: number) => void;
   setZoom: (z: Zoom | null) => void;
@@ -81,6 +91,11 @@ export const useUi = create<UiState>((set) => ({
   locationKind: null,
   draft: '',
   navStop: null,
+  summaryOpen: false,
+  editReturn: null,
+  projectsOpen: false,
+  viewProject: null,
+  notice: null,
   set: (p) => set(p),
   goView: (view, navStop) => set({ view, lookUp: false, zoom: null, navStop: navStop ?? null }),
   setZoom: (zoom) => set({ zoom: zoom ? { ...zoom, level: clampZoom(zoom.level) } : null }),

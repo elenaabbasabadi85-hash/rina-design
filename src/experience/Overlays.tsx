@@ -16,8 +16,11 @@ import { useBrief } from '../scene/stations/BriefStation';
 import { useEstimate } from '../scene/stations/EstimateStation';
 import { useAnalysisStatus } from './analysis';
 import { music } from './audio';
-import { flowStore, useFlow } from './flow';
+import { flowStore, snapshotOf, startAnotherProject, useFlow } from './flow';
 import { questionStopOf, useTargetStop } from './atrium';
+import { AnswersDialog, EditAnswersButton, Notice, ProjectsButton, ProjectsDialog, ProjectView, QuestionNav } from './Panels';
+import { projectsStore } from './projects';
+import { openQuestion } from './stageCards';
 import { StageFolder, useFolder } from './StageFolder';
 import { clampZoom, ROOM, useUi, writeMuted, type View } from './uiStore';
 
@@ -37,11 +40,16 @@ export function Overlays({ onExit }: { onExit: () => void }) {
       <TopBar onExit={onExit} />
       {ROOM === 'classic' ? <Nav /> : <AtriumNav />}
       {ROOM === 'atrium' && <StageFolder />}
-      <BackButton />
+      <QuestionNav />
+      <EditAnswersButton />
       <InputBar />
       <InsightChips />
       <ZoomControls />
       <FormDialog />
+      <AnswersDialog />
+      <ProjectsDialog />
+      <ProjectView />
+      <Notice />
       <Loader />
       <FpsMeter />
     </>
@@ -109,7 +117,7 @@ function InsightChips() {
       tabIndex={-1}
       aria-label={t('insights.title')}
       data-testid="insights"
-      className={`${glass} fixed top-16 left-1/2 z-10 max-h-[30vh] w-[min(820px,94vw)] -translate-x-1/2 overflow-auto rounded-3xl px-4 py-3 outline-none`}
+      className={`${glass} fixed top-28 left-1/2 z-10 max-h-[30vh] w-[min(820px,94vw)] -translate-x-1/2 overflow-auto rounded-3xl px-4 py-3 outline-none xl:top-16`}
     >
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
         <h2 className="text-sm font-bold text-[var(--sp-bronze-deep)]">{t('insights.title')}</h2>
@@ -201,6 +209,7 @@ function Nav() {
         <StageButton key={v} n={i + 1} label={t(`experience.nav.${v}`)} on={(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp} onClick={() => useUi.getState().goView(v)} />
       ))}
       <LookUpButton label={t('experience.nav.ceiling')} />
+      <ProjectsButton />
     </nav>
   );
 }
@@ -218,6 +227,12 @@ function goStop(i: number) {
   if (flow.stage === 'welcome' && i === 1) {
     music.start(ui.muted);
     return flow.start();
+  }
+  if (flow.stage === 'brief' || flow.stage === 'estimate') {
+    // change answers after the brief: the first question of that stage (answers are kept)
+    const first = visibleQuestions(flow.answers).findIndex((q) => SECTION_STOP[q.section] === i);
+    ui.set({ locationKind: null, draft: '' });
+    if (first >= 0 && openQuestion(flowStore, first)) return ui.goView('questions');
   }
   if (flow.stage !== 'questions') return ui.goView('questions', i);
   const here = questionStopOf(flow, null);
@@ -261,26 +276,8 @@ function AtriumNav() {
         );
       })}
       <LookUpButton label={t('experience.nav.up')} />
+      <ProjectsButton />
     </nav>
-  );
-}
-
-function BackButton() {
-  const { t } = useTranslation();
-  const stage = useFlow((s) => s.stage);
-  const view = useUi((s) => s.view);
-  if (stage !== 'questions' || view !== 'questions') return null;
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        useUi.getState().set({ locationKind: null, draft: '' });
-        flowStore.getState().back();
-      }}
-      className={`${glass} ${btn} fixed top-16 z-10 ltr:left-4 rtl:right-4`}
-    >
-      <span aria-hidden="true">{'›'}</span> {t('flow.back')}
-    </button>
   );
 }
 
@@ -466,6 +463,13 @@ function FormDialog() {
   const brief = useBrief();
   const est = useEstimate();
   const [f, setF] = useState({ name: '', mobile: '', email: '', bestTime: 'any', notes: '', consent: false });
+  // contact details given for an earlier project of this visit are offered again (editable)
+  useEffect(() => {
+    if (!open || flowStore.getState().stage === 'done') return;
+    const c = projectsStore.get().contact;
+    setF((prev) => (c ? { ...prev, ...c, notes: '', consent: false } : { ...prev, notes: '', consent: false }));
+    setErrors({});
+  }, [open]);
   const [errors, setErrors] = useState<Partial<Record<LeadField, true>>>({});
   const [sentName, setSentName] = useState('');
   // phase 3 (no database, no email service): the saved request and the email the manager would get
@@ -505,7 +509,9 @@ function FormDialog() {
       setSent({ email: buildManagerEmail(saved.lead, i18n.getFixedT('fa')), persisted: saved.persisted });
       setPreview(true);
       setSentName(r.lead.name);
+      projectsStore.setContact({ name: r.lead.name, mobile: r.lead.mobile, email: r.lead.email ?? '', bestTime: r.lead.bestTime });
       flowStore.getState().goTo('done');
+      projectsStore.markSubmitted(saved.lead.id, est?.result ?? null, snapshotOf(flowStore.getState()));
     } finally {
       setBusy(false);
     }
@@ -546,7 +552,10 @@ function FormDialog() {
             <p className="mb-3 text-sm leading-7 text-[var(--sp-ink)]">{t('experience.form.doneBody', { name: sentName })}</p>
             <p className="mb-4 text-xs text-[var(--sp-ink-soft)]">{t('experience.form.offlineNote')}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnPrimary}>
+              <button type="button" data-testid="done-start-another" onClick={startAnotherProject} className={btnPrimary}>
+                + {t('projects.new')}
+              </button>
+              <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnGhost}>
                 {t('experience.form.close')}
               </button>
               {sent && (

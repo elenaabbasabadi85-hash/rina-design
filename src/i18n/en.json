@@ -101,7 +101,11 @@
     "continue": "Continue",
     "skip": "Skip",
     "pointsLeft": "Points left: {{left}}",
-    "sampleImage": "Sample image"
+    "sampleImage": "Sample image",
+    "next": "Next",
+    "resume": "Continue where I left off",
+    "backToSummary": "Back to my answers",
+    "branchChanged": "Changing this answer changed some of the next questions"
   },
   "units": {
     "m2": "m²",
@@ -1003,5 +1007,29 @@
     "natural_oak": "Natural oak",
     "walnut": "Walnut",
     "smoked_oak": "Smoked oak"
+  },
+  "summary": {
+    "open": "Edit answers",
+    "title": "Edit answers",
+    "intro": "Change any answer; you come straight back here afterwards, and the brief and estimate are recalculated from your new answers.",
+    "edit": "Edit",
+    "skipped": "Not answered",
+    "close": "Close",
+    "done": "Done"
+  },
+  "projects": {
+    "title": "My projects",
+    "new": "Start another project",
+    "untitled": "New project",
+    "titleFmt": "{{work}} — {{qty}}",
+    "status": {
+      "draft": "Draft",
+      "submitted": "Submitted"
+    },
+    "current": "current",
+    "open": "Continue",
+    "view": "View",
+    "noEstimate": "Estimate once the questions are done",
+    "note": "The projects of this visit are kept in this browser. Each one is sent as its own request; an unfinished one stays as a draft."
   }
 }
