@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useUi } from '../../experience/uiStore';
 import { StationActive } from '../atrium/StationGroup';
 import { glass, type G } from './canvas2d';
+import { frostFragmentShader, frostUniforms, frostVertexShader } from './frost';
 import { placement, type Placement } from './place';
 
 /** Texture pixels per metre. 260 keeps a 3 m panel under 800 px wide (fine for HD 620). */
@@ -96,6 +97,21 @@ export function GlassPanel({
 
   useEffect(() => () => texture.dispose(), [texture]);
 
+  // liquid glass: the blurred room shows through the glass parts of the canvas (frost.ts)
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { map: { value: texture }, ...frostUniforms },
+        vertexShader: frostVertexShader,
+        fragmentShader: frostFragmentShader,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [texture],
+  );
+  useEffect(() => () => material.dispose(), [material]);
+
   useLayoutEffect(() => {
     const W = canvas.width;
     const H = canvas.height;
@@ -183,7 +199,7 @@ export function GlassPanel({
         }
       >
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+        <primitive object={material} attach="material" />
       </mesh>
     </group>
   );

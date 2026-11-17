@@ -851,6 +851,17 @@
     },
     "palette": {
       "boardTitle": "Materials in this palette"
+    },
+    "folder": {
+      "open": "“{{stage}}” folder: show the cards",
+      "close": "“{{stage}}” folder: put the cards away",
+      "cards": "Cards of “{{stage}}”",
+      "state": {
+        "done": "answered",
+        "current": "you are here",
+        "locked": "not reached yet",
+        "open": "open"
+      }
     }
   },
   "email": {

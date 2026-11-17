@@ -5,6 +5,7 @@ import { useAtrium, useTargetStop, walk } from '../../experience/atrium';
 import { useUi } from '../../experience/uiStore';
 import { EYE } from '../CameraRig';
 import { keepSet, PANO_ROTATION, panoUrl, WALK_SECONDS, walkMix } from '../atrium/stops';
+import { setFrostSource } from '../ui3d/frost';
 
 /**
  * The Guggenheim atrium (RINA-PLAN-v3 §7): one equirectangular Cycles render per stop,
@@ -113,6 +114,8 @@ export function AtriumRoom({ onLoad }: { onLoad?: () => void }) {
     trans.current = null;
     walk.k = null;
     walk.heading = stop;
+    // the glass panels of this stop blur this panorama behind them
+    setFrostSource((u.tA!.value as THREE.Texture | null)?.image as CanvasImageSource | undefined, PANO_ROTATION);
     useAtrium.getState().set({ shown: stop, walking: false });
     trim(stop);
   };
@@ -156,6 +159,7 @@ export function AtriumRoom({ onLoad }: { onLoad?: () => void }) {
       material.dispose();
       geometry.dispose();
       walk.k = null;
+      setFrostSource(null);
     },
     [material, geometry],
   );

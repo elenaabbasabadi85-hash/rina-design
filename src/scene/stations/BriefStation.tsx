@@ -14,7 +14,7 @@ import { stationRotation } from '../atrium/stops';
 import { formatNumber } from '../../i18n/format';
 import { drawArt } from '../ui3d/art';
 import { usePhotoVersion } from '../ui3d/photos';
-import { C, canvasDirection, fitText, font, pill, roundRect, text, wrapLines, type G } from '../ui3d/canvas2d';
+import { canvasDirection, fitText, font, pill, roundRect, text, UI, wrapLines, type G } from '../ui3d/canvas2d';
 import { drawChipRow, preloadMaterials, useMaterialVersion } from '../ui3d/materials';
 import { GlassPanel } from '../ui3d/GlassPanel';
 import { PANEL_RADIUS, placement } from '../ui3d/place';
@@ -58,8 +58,8 @@ export function BriefStation() {
           at={{ angle: BRIEF_ANGLE, radius: R, y: 1.7 }}
           deps={[t]}
           draw={(g, W, H) => {
-            text(g, t('brief.title'), W / 2, H * 0.42, 44, C.white, true);
-            fitText(g, t('experience.notReady.brief'), W / 2, H * 0.74, 26, C.accent, false, W - 70);
+            text(g, t('brief.title'), W / 2, H * 0.42, 44, UI.ink, true);
+            fitText(g, t('experience.notReady.brief'), W / 2, H * 0.74, 26, UI.bronzeDeep, 500, W - 70);
           }}
         />
       )}
@@ -111,7 +111,7 @@ function PortfolioWall({ brief }: { brief: DesignBrief | null }) {
         h={0.4}
         at={{ angle: PORTFOLIO_ANGLE, radius: R, y: 2.72 }}
         deps={[title]}
-        draw={(g, W, H) => fitText(g, title, W / 2, H * 0.64, 32, C.white, true, W - 70)}
+        draw={(g, W, H) => fitText(g, title, W / 2, H * 0.64, 32, UI.ink, true, W - 70)}
       />
       {items.map((it, i) => {
         const name = t(`experience.portfolio.items.${it.id}`);
@@ -231,7 +231,7 @@ function drawWallFrame(g: G, W: number, H: number, art: string, photoKey: string
   g.fillStyle = '#2A211B';
   g.fillRect(0, 0, W, H);
   g.lineWidth = hot ? 10 : 4;
-  g.strokeStyle = hot ? C.accent : 'rgba(200,164,106,0.55)';
+  g.strokeStyle = hot ? UI.peach : 'rgba(217,165,95,0.6)';
   g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, W - g.lineWidth, H - g.lineWidth);
   const b = 26;
   g.fillStyle = '#EFE9DF';
@@ -253,7 +253,7 @@ function drawWallFrame(g: G, W: number, H: number, art: string, photoKey: string
   g.fillStyle = 'rgba(20,16,12,0.7)';
   roundRect(g, pad + 12, pad + 12, 230, 48, 24);
   g.fill();
-  fitText(g, note, pad + 127, pad + 45, 27, C.ivory, false, 210);
+  fitText(g, note, pad + 127, pad + 45, 27, UI.ivory, false, 210);
   fitText(g, name, W / 2, pad + ih + (H - b - pad - ih) / 2 + 17, 46, hot ? '#8A6A3A' : '#2A211B', true, W - 2 * pad);
 }
 
@@ -274,8 +274,8 @@ function drawFrame(g: G, W: number, H: number, art: string, photoKey: string, na
   g.fillStyle = 'rgba(20,16,12,0.65)';
   roundRect(g, pad + 14, pad + 14, 230, 50, 25);
   g.fill();
-  fitText(g, note, pad + 129, pad + 48, 28, C.ivory, false, 210);
-  fitText(g, name, W / 2, H * 0.87, 48, hot ? C.accent : C.white, true, W - 110);
+  fitText(g, note, pad + 129, pad + 48, 28, UI.ivory, false, 210);
+  fitText(g, name, W / 2, H * 0.87, 48, hot ? UI.accentText : UI.ink, true, W - 110);
 }
 
 // ------------------------------------------------------------------ brief card (180°)
@@ -306,8 +306,8 @@ function BriefCard({ brief }: { brief: DesignBrief }) {
         const xDir = rtl ? W * 0.745 : W * 0.255;
         const xProg = rtl ? W * 0.255 : W * 0.745;
 
-        text(g, t('brief.title'), W / 2, H * 0.075, 30, C.accent, true);
-        g.strokeStyle = 'rgba(200,164,106,0.35)';
+        text(g, t('brief.title'), W / 2, H * 0.075, 30, UI.bronzeDeep, true);
+        g.strokeStyle = UI.hair;
         g.lineWidth = 2;
         g.beginPath();
         g.moveTo(W * 0.06, H * 0.11);
@@ -317,30 +317,30 @@ function BriefCard({ brief }: { brief: DesignBrief }) {
         g.stroke();
 
         // 1. design direction
-        text(g, t('brief.direction'), xDir, H * 0.17, 26, C.muted, true);
-        fitText(g, t(`personas.${top!.id}.name`), xDir, H * 0.245, 60, C.white, true, colW);
-        fitText(g, t(`personas.${top!.id}.subtitle`), xDir, H * 0.3, 28, '#EFE7DC', false, colW);
-        text(g, t('brief.match', { percent: rtl ? formatNumber(top!.percent, lang) : top!.percent }), xDir, H * 0.36, 34, C.accent, true);
+        text(g, t('brief.direction'), xDir, H * 0.17, 26, UI.inkMuted, true);
+        fitText(g, t(`personas.${top!.id}.name`), xDir, H * 0.245, 60, UI.ink, true, colW);
+        fitText(g, t(`personas.${top!.id}.subtitle`), xDir, H * 0.3, 28, UI.inkSoft, false, colW);
+        text(g, t('brief.match', { percent: rtl ? formatNumber(top!.percent, lang) : top!.percent }), xDir, H * 0.36, 34, UI.accentText, true);
         if (second && second.percent > 0)
-          fitText(g, t('experience.briefCard.alsoClose', { name: t(`personas.${second.id}.name`), percent: pct(second.percent) }), xDir, H * 0.405, 24, C.muted, false, colW);
+          fitText(g, t('experience.briefCard.alsoClose', { name: t(`personas.${second.id}.name`), percent: pct(second.percent) }), xDir, H * 0.405, 24, UI.inkMuted, false, colW);
         drawRadar(g, xDir, H * 0.545, H * 0.105, brief);
 
         // 3. materials & palette (under the direction)
-        text(g, t('brief.materialsPalette'), xDir, H * 0.715, 26, C.accent, true);
-        fitText(g, materials.join('  •  '), xDir, H * 0.765, 27, C.white, false, colW);
+        text(g, t('brief.materialsPalette'), xDir, H * 0.715, 26, UI.bronzeDeep, true);
+        fitText(g, materials.join('  •  '), xDir, H * 0.765, 27, UI.ink, false, colW);
         if (chosen && chosen !== suggested) {
           const xa = xDir + (rtl ? 1 : -1) * colW * 0.25;
           const xb = xDir - (rtl ? 1 : -1) * colW * 0.25;
           drawChipRow(g, chosen, xa, H * 0.825, 30, 6);
           drawChipRow(g, suggested, xb, H * 0.825, 30, 6);
-          text(g, t('brief.paletteChosen'), xa, H * 0.875, 20, C.muted);
-          text(g, t('brief.paletteSuggested'), xb, H * 0.875, 20, C.muted);
+          text(g, t('brief.paletteChosen'), xa, H * 0.875, 20, UI.inkMuted);
+          text(g, t('brief.paletteSuggested'), xb, H * 0.875, 20, UI.inkMuted);
         } else {
           drawChipRow(g, chosen ?? suggested, xDir, H * 0.835, 36, 8);
         }
 
         // 2. space programme
-        text(g, t('brief.program'), xProg, H * 0.17, 28, C.accent, true);
+        text(g, t('brief.program'), xProg, H * 0.17, 28, UI.bronzeDeep, true);
         drawProgram(
           g,
           brief.lines.map((l) => ({ need: t(l.needKey), suggestion: `← ${t(l.suggestionKey)}` })),
@@ -351,7 +351,7 @@ function BriefCard({ brief }: { brief: DesignBrief }) {
         );
         if (brief.flags.length) drawFlags(g, xProg, H * 0.86, colW, brief.flags.map((f) => t(`brief.flags.${f}`)));
 
-        fitText(g, t('brief.footnote'), W / 2, H * 0.945, 20, 'rgba(255,255,255,0.6)', false, W - 100);
+        fitText(g, t('brief.footnote'), W / 2, H * 0.945, 20, UI.inkMuted, false, W - 100);
       }}
     />
   );
@@ -375,8 +375,8 @@ function drawProgram(g: G, items: { need: string; suggestion: string }[], cx: nu
   const gap = items.length > 1 ? Math.min(size * 1.4, (yBottom - yTop - used) / (items.length - 1)) : 0;
   let y = yTop;
   items.forEach((it, i) => {
-    fitText(g, it.need, cx, y + size, size + 1, C.accentSoft, true, maxW);
-    blocks[i]!.forEach((line, k) => text(g, line, cx, y + size * 1.25 + (k + 1) * size * 1.3 - size * 0.25, size, C.white));
+    fitText(g, it.need, cx, y + size, size + 1, UI.bronzeDeep, true, maxW);
+    blocks[i]!.forEach((line, k) => text(g, line, cx, y + size * 1.25 + (k + 1) * size * 1.3 - size * 0.25, size, UI.ink));
     y += heights[i]! + gap;
   });
 }
@@ -393,17 +393,17 @@ function drawFlags(g: G, cx: number, y: number, maxW: number, labels: string[]) 
     const w = widths[i]! * scale;
     const x0 = rtl ? x - w : x;
     roundRect(g, x0, y - 22, w, 36, 18);
-    g.fillStyle = 'rgba(200,164,106,0.22)';
+    g.fillStyle = 'rgba(255,182,118,0.3)';
     g.fill();
     g.lineWidth = 2;
-    g.strokeStyle = C.accent;
+    g.strokeStyle = UI.bronze;
     g.stroke();
-    fitText(g, l, x0 + w / 2, y + 3, 20, C.accentSoft, true, w - 16);
+    fitText(g, l, x0 + w / 2, y + 3, 20, UI.bronzeDeep, true, w - 16);
     x = rtl ? x0 - gap * scale : x0 + w + gap * scale;
   });
 }
 
-/** Small heptagon: the client's taste (brass) over the persona's reference (ivory dashed). */
+/** Small heptagon: the client's taste (orange-gold) over the persona's reference (ink, dashed). */
 function drawRadar(g: G, cx: number, cy: number, r: number, brief: DesignBrief) {
   const n = AXES.length;
   const pt = (i: number, v: number) => {
@@ -420,7 +420,7 @@ function drawRadar(g: G, cx: number, cy: number, r: number, brief: DesignBrief) 
     });
     g.closePath();
   };
-  g.strokeStyle = 'rgba(255,255,255,0.18)';
+  g.strokeStyle = 'rgba(42,36,30,0.16)';
   g.lineWidth = 1.5;
   for (let i = 0; i < n; i++) {
     const [x, y] = pt(i, 10);
@@ -433,14 +433,14 @@ function drawRadar(g: G, cx: number, cy: number, r: number, brief: DesignBrief) 
   g.stroke();
   poly(AXES.map((a) => PERSONAS[brief.persona].vector[a]));
   g.setLineDash([6, 5]);
-  g.strokeStyle = 'rgba(243,238,220,0.7)';
+  g.strokeStyle = 'rgba(42,36,30,0.5)';
   g.stroke();
   g.setLineDash([]);
   // the client vector spans about ±6 in practice (pairs ±3, B ±1, text ±2); scale for legibility
   poly(AXES.map((a) => Math.max(-10, Math.min(10, brief.vector[a] * (10 / 6)))));
-  g.fillStyle = 'rgba(200,164,106,0.35)';
+  g.fillStyle = 'rgba(255,150,80,0.3)';
   g.fill();
-  g.strokeStyle = C.accent;
+  g.strokeStyle = UI.orange;
   g.lineWidth = 3;
   g.stroke();
 }

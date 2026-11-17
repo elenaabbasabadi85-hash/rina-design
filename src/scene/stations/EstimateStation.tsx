@@ -7,7 +7,7 @@ import { estimateForAnswers } from '../../estimate/forAnswers';
 import { flowStore, useFlow } from '../../experience/flow';
 import { useUi } from '../../experience/uiStore';
 import { formatNumber } from '../../i18n/format';
-import { C, fitText, paragraph, pill, roundRect, text } from '../ui3d/canvas2d';
+import { fitText, font, paragraph, pill, roundRect, text, UI, warmTextGradient } from '../ui3d/canvas2d';
 import { GlassPanel } from '../ui3d/GlassPanel';
 import { PANEL_RADIUS } from '../ui3d/place';
 import { useBrief } from './BriefStation';
@@ -44,8 +44,8 @@ export function EstimateStation() {
         at={{ angle: A, radius: R, y: 1.6 }}
         deps={[t]}
         draw={(g, W, H) => {
-          text(g, t('estimate.title'), W / 2, H * 0.42, 44, C.white, true);
-          fitText(g, t('experience.notReady.estimate'), W / 2, H * 0.74, 28, C.accent, false, W - 70);
+          text(g, t('estimate.title'), W / 2, H * 0.42, 44, UI.ink, true);
+          fitText(g, t('experience.notReady.estimate'), W / 2, H * 0.74, 28, UI.bronzeDeep, 500, W - 70);
         }}
       />
     );
@@ -65,17 +65,23 @@ export function EstimateStation() {
         at={{ angle: A, radius: R, y: 1.78 }}
         deps={[result, workLabel, tierLabel, lang, t]}
         draw={(g, W, H) => {
-          text(g, t('experience.estimateCard.approx'), W / 2, H * 0.14, 54, C.white, true);
+          text(g, t('experience.estimateCard.approx'), W / 2, H * 0.14, 54, UI.ink, true);
           if (result.status !== 'ok') {
-            paragraph(g, t('estimate.unavailable'), W / 2, H * 0.45, 36, C.accent, true, W - 120, 2);
+            paragraph(g, t('estimate.unavailable'), W / 2, H * 0.45, 36, UI.accentText, true, W - 120, 2);
             return;
           }
           const qty = `${n(result.quantity)} ${t(`units.${result.unit}`)}`;
-          fitText(g, `${workLabel}  •  ${qty}  •  ${t('experience.estimateCard.level', { tier: tierLabel })}`, W / 2, H * 0.26, 30, '#EFE7DC', false, W - 80);
-          g.fillStyle = 'rgba(255,255,255,0.08)';
-          roundRect(g, W * 0.1, H * 0.33, W * 0.8, H * 0.2, 22);
+          fitText(g, `${workLabel}  •  ${qty}  •  ${t('experience.estimateCard.level', { tier: tierLabel })}`, W / 2, H * 0.26, 30, UI.inkSoft, false, W - 80);
+          // the figure sits in a brighter glass well with a white edge
+          roundRect(g, W * 0.1, H * 0.33, W * 0.8, H * 0.2, 30);
+          g.fillStyle = 'rgba(255,255,255,0.62)';
           g.fill();
-          fitText(g, millionRange(result, t, n), W / 2, H * 0.46, 46, C.accent, true, W * 0.76);
+          g.lineWidth = 2;
+          g.strokeStyle = UI.edge;
+          g.stroke();
+          const range = millionRange(result, t, n);
+          font(g, 46, true);
+          fitText(g, range, W / 2, H * 0.46, 46, warmTextGradient(g, W / 2, Math.min(W * 0.76, g.measureText(range).width)), true, W * 0.76);
           const minimum = minimumNote(result, t, n);
           text(
             g,
@@ -83,11 +89,11 @@ export function EstimateStation() {
             W / 2,
             H * (minimum ? 0.61 : 0.64),
             34,
-            C.white,
+            UI.ink,
           );
-          if (minimum) fitText(g, minimum, W / 2, H * 0.69, 24, '#EFE7DC', false, W - 120);
-          paragraph(g, t('estimate.disclaimer'), W / 2, H * (minimum ? 0.785 : 0.765), 24, C.muted, false, W - 120, 2);
-          if (result.isSample) text(g, t('estimate.sample'), W / 2, H * 0.885, 24, C.accent, true);
+          if (minimum) fitText(g, minimum, W / 2, H * 0.69, 24, UI.inkSoft, false, W - 120);
+          paragraph(g, t('estimate.disclaimer'), W / 2, H * (minimum ? 0.785 : 0.765), 24, UI.inkMuted, false, W - 120, 2);
+          if (result.isSample) text(g, t('estimate.sample'), W / 2, H * 0.885, 24, UI.bronzeDeep, true);
         }}
       />
       {TIERS.map((tr, i) => {

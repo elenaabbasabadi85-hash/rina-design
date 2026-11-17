@@ -17,13 +17,17 @@ import { useAnalysisStatus } from './analysis';
 import { music } from './audio';
 import { flowStore, useFlow } from './flow';
 import { questionStopOf, useTargetStop } from './atrium';
+import { StageFolder, useFolder } from './StageFolder';
 import { clampZoom, ROOM, useUi, writeMuted, type View } from './uiStore';
 
-// One design system with the homepage (src/index.css): glass capsules, cream primary, hairline secondary
-const glass = 'glass';
-const btn = 'min-h-11 rounded-full px-4 text-sm transition-[background-color,color,border-color,filter] duration-300 focus-visible:outline-2';
-const btnPrimary = `${btn} btn-cream font-medium`;
-const btnGhost = `${btn} btn-line text-white`;
+// Peach-gold liquid glass (src/index.css, «3D space»): cream glass surfaces, gradient primary, glass secondary
+const glass = 'lq';
+const btn = 'min-h-11 rounded-full px-4 text-sm focus-visible:outline-2';
+const btnPrimary = `${btn} lq-primary`;
+const btnGhost = `${btn} lq-btn`;
+
+/** "01" / "۰۱": the small number of a stage in the bottom menu */
+const stageNum = (n: number, lang: 'fa' | 'en') => formatNumber(n, lang).padStart(2, formatNumber(0, lang));
 
 
 export function Overlays({ onExit }: { onExit: () => void }) {
@@ -31,6 +35,7 @@ export function Overlays({ onExit }: { onExit: () => void }) {
     <>
       <TopBar onExit={onExit} />
       {ROOM === 'classic' ? <Nav /> : <AtriumNav />}
+      {ROOM === 'atrium' && <StageFolder />}
       <BackButton />
       <InputBar />
       <InsightChips />
@@ -59,10 +64,10 @@ function TopBar({ onExit }: { onExit: () => void }) {
         RINA DESIGN
       </div>
       <div className="fixed top-3 z-10 flex gap-2 ltr:right-4 rtl:left-4">
-        <button type="button" onClick={toggleMute} aria-pressed={muted} className={`${glass} ${btn} text-white`}>
+        <button type="button" onClick={toggleMute} aria-pressed={muted} className={`${glass} ${btn}`}>
           <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span> {muted ? t('experience.unmute') : t('experience.mute')}
         </button>
-        <button type="button" onClick={onExit} className={`${glass} ${btn} text-white`}>
+        <button type="button" onClick={onExit} className={`${glass} ${btn}`}>
           {t('experience.exit')}
         </button>
       </div>
@@ -103,20 +108,20 @@ function InsightChips() {
       tabIndex={-1}
       aria-label={t('insights.title')}
       data-testid="insights"
-      className={`${glass} fixed top-16 left-1/2 z-10 max-h-[30vh] w-[min(820px,94vw)] -translate-x-1/2 overflow-auto rounded-2xl px-4 py-3 text-white outline-none`}
+      className={`${glass} fixed top-16 left-1/2 z-10 max-h-[30vh] w-[min(820px,94vw)] -translate-x-1/2 overflow-auto rounded-3xl px-4 py-3 outline-none`}
     >
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
-        <h2 className="text-sm font-bold text-accent">{t('insights.title')}</h2>
-        {!reading && shown.length > 0 && <p className="text-xs text-white/70">{t('insights.hint')}</p>}
+        <h2 className="text-sm font-bold text-[var(--sp-bronze-deep)]">{t('insights.title')}</h2>
+        {!reading && shown.length > 0 && <p className="text-xs text-[var(--sp-ink-soft)]">{t('insights.hint')}</p>}
         {removed > 0 && (
           // in the header row, not under the chips: the box must not grow down over the brief's title
-          <button type="button" onClick={() => flow.restoreInsights()} className="ms-auto min-h-6 text-xs text-accent-soft underline-offset-4 hover:underline">
+          <button type="button" onClick={() => flow.restoreInsights()} className="ms-auto min-h-6 text-xs font-medium text-[var(--sp-bronze-deep)] underline-offset-4 hover:underline">
             {t('insights.restore', { n: formatNumber(removed, lang) })}
           </button>
         )}
       </div>
       {reading ? (
-        <p role="status" className="text-sm text-white/85">
+        <p role="status" className="text-sm text-[var(--sp-ink-soft)]">
           {t('insights.loading')}
         </p>
       ) : (
@@ -124,7 +129,7 @@ function InsightChips() {
           {shown.map((i) => {
             const text = insightText(i, t);
             return (
-              <li key={i.id} className="inline-flex items-center rounded-full border border-[rgba(200,164,106,0.6)] bg-[rgba(20,16,12,0.55)] py-0.5 ps-3 pe-0.5 text-[13px]">
+              <li key={i.id} className="inline-flex items-center rounded-full border border-[rgba(217,165,95,0.6)] bg-white/70 py-0.5 ps-3 pe-0.5 text-[13px]">
                 <span>{text}</span>
                 <button
                   type="button"
@@ -133,7 +138,7 @@ function InsightChips() {
                     flow.removeInsight(i.id);
                     box.current?.focus(); // the chip is gone: keep keyboard focus in the group
                   }}
-                  className="ms-1 flex size-9 items-center justify-center rounded-full text-base text-white/80 hover:bg-white/15 hover:text-white"
+                  className="ms-1 flex size-9 items-center justify-center rounded-full text-base text-[var(--sp-ink-soft)] hover:bg-[rgba(255,126,51,0.14)] hover:text-[var(--sp-ink)]"
                 >
                   <span aria-hidden="true">✕</span>
                 </button>
@@ -150,6 +155,39 @@ function InsightChips() {
 
 const VIEWS: View[] = ['welcome', 'questions', 'brief', 'estimate'];
 
+/** One stage of the bottom menu: small number, name, and a glowing gold dot when it is the active one. */
+function StageButton({ n, label, on, locked = false, onClick }: { n: number; label: string; on: boolean; locked?: boolean; onClick: () => void }) {
+  const lang = useUi((s) => s.lang);
+  const ref = useRef<HTMLButtonElement>(null);
+  // the menu scrolls sideways on phones: keep the active stage in view
+  useEffect(() => {
+    if (on) ref.current?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [on]);
+  return (
+    <button ref={ref} type="button" aria-current={on ? 'true' : undefined} aria-disabled={locked || undefined} onClick={onClick} className={`stage-item ${on ? 'is-on' : ''} ${locked ? 'is-locked' : ''}`}>
+      {on && <i aria-hidden="true" className="stage-dot" />}
+      <span aria-hidden="true" className="stage-num">
+        {stageNum(n, lang)}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+function LookUpButton({ label }: { label: string }) {
+  const lookUp = useUi((s) => s.lookUp);
+  return (
+    <button type="button" aria-pressed={lookUp} onClick={() => useUi.getState().set({ lookUp: !lookUp, zoom: null })} className={`stage-item ${lookUp ? 'is-on' : ''}`}>
+      <span aria-hidden="true" className="stage-num">
+        ↑
+      </span>
+      {label}
+    </button>
+  );
+}
+
+const stageBar = `${glass} stage-bar no-scrollbar fixed left-1/2 z-10 flex max-w-[96vw] -translate-x-1/2 gap-1 overflow-x-auto rounded-full p-1.5`;
+
 function Nav() {
   const { t } = useTranslation();
   const view = useUi((s) => s.view);
@@ -157,26 +195,11 @@ function Nav() {
   const zoom = useUi((s) => s.zoom);
   if (zoom) return null;
   return (
-    <nav aria-label={t('experience.nav.label')} className={`${glass} fixed bottom-4 left-1/2 z-10 flex max-w-[96vw] -translate-x-1/2 gap-1 overflow-x-auto rounded-full p-1.5`}>
-      {VIEWS.map((v) => (
-        <button
-          key={v}
-          type="button"
-          aria-current={(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp ? 'true' : undefined}
-          onClick={() => useUi.getState().goView(v)}
-          className={`${btn} cap-item whitespace-nowrap ${(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp ? 'is-on' : ''}`}
-        >
-          {t(`experience.nav.${v}`)}
-        </button>
+    <nav aria-label={t('experience.nav.label')} className={stageBar}>
+      {VIEWS.map((v, i) => (
+        <StageButton key={v} n={i + 1} label={t(`experience.nav.${v}`)} on={(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp} onClick={() => useUi.getState().goView(v)} />
       ))}
-      <button
-        type="button"
-        aria-pressed={lookUp}
-        onClick={() => useUi.getState().set({ lookUp: !lookUp, zoom: null })}
-        className={`${btn} cap-item whitespace-nowrap ${lookUp ? 'is-on' : ''}`}
-      >
-        {t('experience.nav.ceiling')}
-      </button>
+      <LookUpButton label={t('experience.nav.ceiling')} />
     </nav>
   );
 }
@@ -216,31 +239,27 @@ function AtriumNav() {
   if (zoom) return null;
   const here = stage === 'questions' ? questionStopOf({ stage, answers, step }, null) : null;
   return (
-    <nav aria-label={t('experience.nav.label')} className={`${glass} fixed bottom-4 left-1/2 z-10 flex max-w-[96vw] -translate-x-1/2 gap-1 overflow-x-auto rounded-full p-1.5`}>
+    <nav data-stage-nav aria-label={t('experience.nav.label')} className={stageBar}>
       {STOPS.map((s, i) => {
         const on = stop === i && !lookUp;
         const locked = here !== null && i >= 1 && i <= 3 && i > here; // a later section, not reached yet
         return (
-          <button
+          <StageButton
             key={s.id}
-            type="button"
-            aria-current={on ? 'true' : undefined}
-            disabled={locked}
-            onClick={() => goStop(i)}
-            className={`${btn} cap-item whitespace-nowrap disabled:opacity-40 ${on ? 'is-on' : ''}`}
-          >
-            {t(`experience.nav.stops.${s.id}`)}
-          </button>
+            n={i + 1}
+            label={t(`experience.nav.stops.${s.id}`)}
+            on={on}
+            locked={locked}
+            onClick={() => {
+              // a section that is not reached yet does not move the visitor (goStop ignores it);
+              // the folder still shows its first questions, locked
+              goStop(i);
+              useFolder.getState().show(i);
+            }}
+          />
         );
       })}
-      <button
-        type="button"
-        aria-pressed={lookUp}
-        onClick={() => useUi.getState().set({ lookUp: !lookUp, zoom: null })}
-        className={`${btn} cap-item whitespace-nowrap ${lookUp ? 'is-on' : ''}`}
-      >
-        {t('experience.nav.up')}
-      </button>
+      <LookUpButton label={t('experience.nav.up')} />
     </nav>
   );
 }
@@ -257,7 +276,7 @@ function BackButton() {
         useUi.getState().set({ locationKind: null, draft: '' });
         flowStore.getState().back();
       }}
-      className={`${glass} ${btn} fixed top-16 z-10 text-white ltr:left-4 rtl:right-4`}
+      className={`${glass} ${btn} fixed top-16 z-10 ltr:left-4 rtl:right-4`}
     >
       <span aria-hidden="true">{'›'}</span> {t('flow.back')}
     </button>
@@ -343,13 +362,13 @@ function InputBar() {
   };
 
   const maxLength = q.type === 'text' ? (q as Extract<Question, { type: 'text' }>).maxLength : undefined;
-  const field = 'min-w-0 flex-1 bg-transparent px-4 py-2 text-white outline-none placeholder:text-white/40';
+  const field = 'min-w-0 flex-1 bg-transparent px-4 py-2 text-[var(--sp-ink)] outline-none placeholder:text-[rgba(42,36,30,0.42)]';
 
   return (
-    <form onSubmit={submit} className="fixed bottom-20 left-1/2 z-10 w-[min(600px,94vw)] -translate-x-1/2">
+    <form onSubmit={submit} className={`input-bar fixed left-1/2 z-10 w-[min(600px,94vw)] -translate-x-1/2 ${ROOM === 'atrium' ? 'over-folder' : ''}`}>
       {error && (
-        <p role="alert" className="mb-2 text-center text-sm text-[#ffd7a8]">
-          {error}
+        <p role="alert" className="mb-2 text-center text-sm">
+          <span className={`${glass} inline-block rounded-full px-4 py-1 font-medium !text-[var(--sp-alert)]`}>{error}</span>
         </p>
       )}
       <div className={`${glass} flex items-center gap-2 rounded-full p-1.5`}>
@@ -427,7 +446,7 @@ function ZoomControls() {
       <button type="button" aria-label={t('experience.portfolio.zoomOut')} onClick={() => set(zoom.level / 1.25)} className={`${btnGhost} w-11 text-lg`}>
         −
       </button>
-      <span className="px-2 text-xs text-white/70">{t('experience.portfolio.zoomHint')}</span>
+      <span className="px-2 text-xs text-[var(--sp-ink-soft)]">{t('experience.portfolio.zoomHint')}</span>
       <button type="button" onClick={() => useUi.getState().setZoom(null)} className={btnPrimary}>
         {t('experience.portfolio.close')}
       </button>
@@ -509,22 +528,22 @@ function FormDialog() {
     ],
   ];
 
-  const input = 'w-full rounded-xl border border-white/25 bg-white/5 px-4 py-2.5 text-white outline-none focus:border-accent';
-  const label = 'mt-3 mb-1 block text-xs text-white/75';
-  const err = (k: LeadField) => (errors[k] ? <p className="mt-1 text-xs text-[#ffd7a8]">{t(`experience.form.errors.${k}`)}</p> : null);
+  const input = 'lq-field';
+  const label = 'mt-3 mb-1 block text-xs text-[var(--sp-ink-soft)]';
+  const err = (k: LeadField) => (errors[k] ? <p className="mt-1 text-xs font-medium text-[var(--sp-alert)]">{t(`experience.form.errors.${k}`)}</p> : null);
   const done = stage === 'done';
   if (done && sent && preview) return <EmailPreview email={sent.email} persisted={sent.persisted} onContinue={() => setPreview(false)} />;
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[rgba(10,8,6,0.4)] p-3" onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="lead-title" className={`${glass} max-h-[92vh] w-[min(460px,94vw)] overflow-auto rounded-3xl p-6 text-white`}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[rgba(70,44,22,0.3)] p-3" onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="lead-title" className={`${glass} lq-dense max-h-[92vh] w-[min(460px,94vw)] overflow-auto rounded-[2rem] p-6`}>
         {done ? (
           <>
             <h2 id="lead-title" className="mb-2 text-xl font-bold">
               {t('experience.form.doneTitle')} ✓
             </h2>
-            <p className="mb-3 text-sm leading-7 text-white/85">{t('experience.form.doneBody', { name: sentName })}</p>
-            <p className="mb-4 text-xs text-white/60">{t('experience.form.offlineNote')}</p>
+            <p className="mb-3 text-sm leading-7 text-[var(--sp-ink)]">{t('experience.form.doneBody', { name: sentName })}</p>
+            <p className="mb-4 text-xs text-[var(--sp-ink-soft)]">{t('experience.form.offlineNote')}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnPrimary}>
                 {t('experience.form.close')}
@@ -537,7 +556,7 @@ function FormDialog() {
             </div>
             {/* Class scenario (RINA-PLAN-v3 phase 5): client submits → the office opens /admin and sees it.
                 TODO phase 7 (#10): remove this link before any real deployment — clients must not be pointed at the admin panel. */}
-            <a href="/admin" target="_blank" rel="noopener" className="mt-4 inline-block text-xs text-white/60 underline-offset-4 hover:text-accent hover:underline">
+            <a href="/admin" target="_blank" rel="noopener" className="mt-4 inline-block text-xs text-[var(--sp-ink-soft)] underline-offset-4 hover:text-[var(--sp-bronze-deep)] hover:underline">
               {t('experience.form.openAdmin')} ↗
             </a>
           </>
@@ -546,8 +565,8 @@ function FormDialog() {
             <h2 id="lead-title" className="text-xl font-bold">
               {t('experience.form.title')}
             </h2>
-            <p className="mt-1 mb-3 text-sm text-white/80">{t('experience.form.intro')}</p>
-            <dl className="rounded-xl bg-white/5 px-4 py-3 text-[12.5px] leading-7">
+            <p className="mt-1 mb-3 text-sm text-[var(--sp-ink-soft)]">{t('experience.form.intro')}</p>
+            <dl className="rounded-2xl border border-white/90 bg-white/55 px-4 py-3 text-[12.5px] leading-7">
               {summary
                 .filter(([, v]) => v)
                 .map(([k, v]) => (
@@ -585,7 +604,7 @@ function FormDialog() {
             <label className={label} htmlFor="lead-time">
               {t('experience.form.bestTime')}
             </label>
-            <select id="lead-time" className={`${input} [&>option]:text-black`} value={f.bestTime} onChange={(e) => setF({ ...f, bestTime: e.target.value })}>
+            <select id="lead-time" className={input} value={f.bestTime} onChange={(e) => setF({ ...f, bestTime: e.target.value })}>
               {(['morning', 'noon', 'evening', 'any'] as const).map((k) => (
                 <option key={k} value={k}>
                   {t(`experience.form.times.${k}`)}
@@ -598,7 +617,7 @@ function FormDialog() {
             <textarea id="lead-notes" maxLength={500} className={`${input} min-h-16`} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
             {err('notes')}
             <label className="mt-3 flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1.5 accent-[#C8A46A]" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} aria-invalid={!!errors.consent} />
+              <input type="checkbox" className="mt-1.5 accent-[#FF7E33]" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} aria-invalid={!!errors.consent} />
               <span>{t('experience.form.consent')}</span>
             </label>
             {err('consent')}
@@ -667,7 +686,7 @@ function FpsMeter() {
   }, [enabled]);
   if (!enabled) return null;
   return (
-    <div className={`${glass} fixed top-16 z-10 rounded-full px-3 py-1 font-en text-xs text-white ltr:right-4 rtl:left-4`}>
+    <div className={`${glass} fixed top-16 z-10 rounded-full px-3 py-1 font-en text-xs ltr:right-4 rtl:left-4`}>
       {fps} {t('experience.fps')}
     </div>
   );
