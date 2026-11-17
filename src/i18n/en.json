@@ -704,6 +704,8 @@
     "suggested": "Our suggestion",
     "range": "{{min}} – {{max}}",
     "weeks": "{{min}}–{{max}} weeks",
+    "months": "{{min}}–{{max}} months",
+    "timeParts": "design {{design}} + construction {{build}}",
     "sample": "Demo version: sample rates",
     "minimum": "Includes the minimum for this kind of work: {{amount}} toman",
     "minimumFloor": "Includes the minimum for this kind of work: {{amount}} toman per floor",
@@ -815,11 +817,12 @@
       "approx": "Approximate estimate",
       "millionRange": "{{min}} – {{max}} million toman",
       "millionSingle": "{{v}} million toman",
-      "time": "Approximate time: {{min}}–{{max}} weeks",
+      "time": "Approximate time: {{span}}",
       "noTime": "Our experts will advise on timing",
       "level": "{{tier}} level",
       "register": "Request a consultation",
-      "total": "Total project price"
+      "total": "Total project price",
+      "timeTotal": "Approximate total time: {{span}}"
     },
     "form": {
       "title": "Request a consultation",
@@ -848,7 +851,20 @@
         "notes": "Notes can be at most 500 characters"
       },
       "doneTitle": "Your request has been registered",
-      "doneBody": "Thank you, {{name}}. The office will contact you soon.",
+      "doneBody": "Thank you, {{name}}.",
+      "next": {
+        "title": "What happens next",
+        "call": "Within one working day we will call you on {{mobile}} {{when}}.",
+        "review": "On the call we go over your project together and book a site visit or a consultation.",
+        "prepare": "If you have plans or photos of the space, keep them handy: they make the estimate more precise.",
+        "code": "Request code",
+        "when": {
+          "morning": "in the morning",
+          "noon": "around noon",
+          "evening": "in the evening",
+          "any": "during office hours"
+        }
+      },
       "offlineNote": "Demo version: the request was saved in this browser only and was not sent to the office.",
       "summary": {
         "work": "Work",

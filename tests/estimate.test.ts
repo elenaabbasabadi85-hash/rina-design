@@ -31,9 +31,9 @@ describe('estimate: quantity × [min, max] × zone', () => {
     ['facade design, luxury, 6 floors (band 6+)', { workType: 'facade_design', quantity: 6, zone: 'tehran_9_15', tier: 'luxury' }, [600e6, 1080e6], [10, 16]],
     ['facade renovation, std, 3 floors province', { workType: 'facade_renovation', quantity: 3, zone: 'province', tier: 'standard' }, [2550e6, 4080e6], [12, 18]], // 3 × 1000–1600 × 0.85
     // full building = construction (50–60 / 60–80 / 80–100 per m²) + design fee, both × zone
-    ['full building, std, 300 m², district 1', { workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' }, [23634e6, 31590e6], [12, 20]], // 23,400 + 234 · 31,200 + 390
-    ['full building, economy, 1000 m², district 15 (band 800+)', { workType: 'full_building', quantity: 1000, zone: 'tehran_9_15', tier: 'economy' }, [50300e6, 60500e6], [16, 28]],
-    ['full building, luxury, 240 m², province (band < 300)', { workType: 'full_building', quantity: 240, zone: 'province', tier: 'luxury' }, [16626e6, 21012e6], [8, 14]], // 16,320 + 306 · 20,400 + 612
+    ['full building, std, 300 m², district 1', { workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' }, [23634e6, 31590e6], [90, 124]], // design 12–20 + construction 78–104 weeks; 23,400 + 234 · 31,200 + 390
+    ['full building, economy, 1000 m², district 15 (band 800+)', { workType: 'full_building', quantity: 1000, zone: 'tehran_9_15', tier: 'economy' }, [50300e6, 60500e6], [120, 184]], // design 16–28 + construction 104–156
+    ['full building, luxury, 240 m², province (band < 300)', { workType: 'full_building', quantity: 240, zone: 'province', tier: 'luxury' }, [16626e6, 21012e6], [60, 92]], // design 8–14 + construction 52–78; 16,320 + 306 · 20,400 + 612
     ['decimal area 85.3 m² rounds to whole million', { workType: 'interior_design', quantity: 85.3, zone: 'tehran_9_15', tier: 'standard' }, [85e6, 154e6], [6, 10]], // 85.3 → 85, 153.54 → 154
   ];
 
@@ -88,6 +88,47 @@ describe('estimate never guesses', () => {
       [12, 20],
       [16, 28],
     ]);
+  });
+  it('full building time = design, then construction (both shown, Elena Aban 1405)', () => {
+    const r = ok({ workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' });
+    expect(r.phases).toEqual({ design: { min: 12, max: 20 }, construction: { min: 78, max: 104 } });
+    expect(r.weeks).toEqual({ min: 12 + 78, max: 20 + 104 });
+    const cb = T.durations.filter((b) => b.workType === 'construction');
+    expect(cb.map((b) => [b.from, b.to, b.minWeeks, b.maxWeeks])).toEqual([
+      [0, 300, 52, 78],
+      [300, 800, 78, 104],
+      [800, null, 104, 156],
+    ]);
+    // construction always takes longer than designing the same building
+    for (const b of cb) {
+      const d = T.durations.find((x) => x.workType === 'full_building' && x.from === b.from)!;
+      expect(b.minWeeks).toBeGreaterThan(d.maxWeeks);
+    }
+  });
+  it('full building without a construction band → design time only, no phases', () => {
+    const r = ok(
+      { workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' },
+      { ...T, durations: T.durations.filter((b) => b.workType !== 'construction') },
+    );
+    expect(r.weeks).toEqual({ min: 12, max: 20 });
+    expect(r.phases).toBeNull();
+  });
+  it('other work types have no phases', () => {
+    for (const workType of ['interior_design', 'interior_renovation', 'facade_design', 'facade_renovation'] as const)
+      expect(ok({ workType, quantity: 3, zone: 'province', tier: 'standard' }).phases).toBeNull();
+  });
+  it('a real construction band alone still keeps the sample label if design is sample', () => {
+    const table: RateTable = {
+      ...T,
+      rates: T.rates.map((r) => ({ ...r, isSample: false })),
+      durations: T.durations.map((b) => ({ ...b, isSample: b.workType !== 'construction' })),
+    };
+    expect(ok({ workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' }, table).isSample).toBe(true);
+    const onlyBuildSample: RateTable = {
+      ...table,
+      durations: T.durations.map((b) => ({ ...b, isSample: b.workType === 'construction' })),
+    };
+    expect(ok({ workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' }, onlyBuildSample).isSample).toBe(true);
   });
   it('renovation (execution) never takes less time than designing the same space', () => {
     for (const [design, reno] of [['interior_design', 'interior_renovation'], ['facade_design', 'facade_renovation']] as const) {

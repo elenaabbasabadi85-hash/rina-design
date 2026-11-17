@@ -46,13 +46,15 @@ export const SAMPLE_RATE_TABLE: RateTable = {
     province: 0.85,
   },
   // All week numbers are SAMPLES (is_sample=true). Design work = design time; renovation = execution
-  // time, so it is longer than designing the same space. full_building is a design fee, so its bands
-  // are design time (they used to be construction time, 30–100 weeks).
+  // time, so it is longer than designing the same space. full_building bands are design time;
+  // `construction` bands are the building time that follows it (Elena, Aban 1405: show both together),
+  // by total built area: 12–18 / 18–24 / 24–36 months. Permit time (پروانه) is not included.
   durations: [
     ...bands('interior_design', [[0, 80, 3, 5], [80, 150, 6, 10], [150, 300, 10, 16], [300, null, 16, 24]]),
     ...bands('interior_renovation', [[0, 80, 8, 12], [80, 150, 12, 18], [150, 300, 16, 26], [300, null, 24, 36]]),
     ...bands('facade_design', [[1, 3, 4, 7], [3, 6, 7, 11], [6, null, 10, 16]]),
     ...bands('facade_renovation', [[1, 3, 8, 12], [3, 6, 12, 18], [6, null, 16, 26]]),
     ...bands('full_building', [[0, 300, 8, 14], [300, 800, 12, 20], [800, null, 16, 28]]),
+    ...bands('construction', [[0, 300, 52, 78], [300, 800, 78, 104], [800, null, 104, 156]]),
   ],
 };

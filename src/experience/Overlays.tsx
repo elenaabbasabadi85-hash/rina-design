@@ -8,7 +8,7 @@ import { formatNumber } from '../i18n/format';
 import { EmailPreview } from '../email/EmailPreview';
 import { buildManagerEmail, type ManagerEmail } from '../email/managerEmail';
 import { leadStore } from '../lead/leadStore';
-import { insightText } from '../lead/leadSummary';
+import { faDigits, insightText } from '../lead/leadSummary';
 import { validateLead, type Lead, type LeadField } from '../lead/validate';
 import { parseLocalizedNumber } from '../lib/digits';
 import { SECTION_STOP, STOPS } from '../scene/atrium/stops';
@@ -471,7 +471,8 @@ function FormDialog() {
     setErrors({});
   }, [open]);
   const [errors, setErrors] = useState<Partial<Record<LeadField, true>>>({});
-  const [sentName, setSentName] = useState('');
+  // what the "next steps" on the done screen need: who, which number, when to call, the request code
+  const [sentTo, setSentTo] = useState({ name: '', mobile: '', bestTime: 'any', code: '' });
   // phase 3 (no database, no email service): the saved request and the email the manager would get
   const [sent, setSent] = useState<{ email: ManagerEmail; persisted: boolean } | null>(null);
   const [preview, setPreview] = useState(false);
@@ -508,7 +509,7 @@ function FormDialog() {
       // the manager always reads Persian
       setSent({ email: buildManagerEmail(saved.lead, i18n.getFixedT('fa')), persisted: saved.persisted });
       setPreview(true);
-      setSentName(r.lead.name);
+      setSentTo({ name: r.lead.name, mobile: r.lead.mobile, bestTime: r.lead.bestTime, code: saved.lead.id.slice(0, 8) });
       projectsStore.setContact({ name: r.lead.name, mobile: r.lead.mobile, email: r.lead.email ?? '', bestTime: r.lead.bestTime });
       flowStore.getState().goTo('done');
       projectsStore.markSubmitted(saved.lead.id, est?.result ?? null, snapshotOf(flowStore.getState()));
@@ -549,7 +550,26 @@ function FormDialog() {
             <h2 id="lead-title" className="mb-2 text-xl font-bold">
               {t('experience.form.doneTitle')} ✓
             </h2>
-            <p className="mb-3 text-sm leading-7 text-[var(--sp-ink)]">{t('experience.form.doneBody', { name: sentName })}</p>
+            <p className="mb-3 text-sm leading-7 text-[var(--sp-ink)]">{t('experience.form.doneBody', { name: sentTo.name })}</p>
+            {/* what happens next, so the client is not left wondering (Elena, Aban 1405) */}
+            <div data-testid="done-next" className="mb-3 rounded-2xl border border-white/90 bg-white/55 px-4 py-3">
+              <p className="mb-1 text-xs font-bold text-[var(--sp-bronze-deep)]">{t('experience.form.next.title')}</p>
+              <ol className={`${lang === 'fa' ? '[list-style-type:persian]' : 'list-decimal'} space-y-1 ps-5 text-[13px] leading-7 text-[var(--sp-ink)]`}>
+                <li>
+                  {t('experience.form.next.call', {
+                    when: t(`experience.form.next.when.${sentTo.bestTime}`),
+                    mobile: lang === 'fa' ? faDigits(sentTo.mobile) : sentTo.mobile,
+                  })}
+                </li>
+                <li>{t('experience.form.next.review')}</li>
+                <li>{t('experience.form.next.prepare')}</li>
+              </ol>
+              {sentTo.code && (
+                <p className="mt-2 text-xs text-[var(--sp-ink-soft)]">
+                  {t('experience.form.next.code')}: <span dir="ltr" className="font-mono">{sentTo.code}</span>
+                </p>
+              )}
+            </div>
             <p className="mb-4 text-xs text-[var(--sp-ink-soft)]">{t('experience.form.offlineNote')}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" data-testid="done-start-another" onClick={startAnotherProject} className={btnPrimary}>

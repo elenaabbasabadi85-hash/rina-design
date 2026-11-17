@@ -43,7 +43,8 @@ export interface RateRow {
 }
 
 export interface DurationBand {
-  workType: WorkType;
+  /** `construction` = building time of a full-building job, on top of its design time */
+  workType: RateKey;
   /** Inclusive lower bound of quantity */
   from: number;
   /** Exclusive upper bound; null = no upper bound */
@@ -78,8 +79,13 @@ export type EstimateResult =
       /** Full building only: the two parts of the total (before the minimum) */
       parts: { design: { min: number; max: number }; construction: { min: number; max: number } } | null;
       includes: Includes;
-      /** null when the office has no duration band for this case */
+      /**
+       * null when the office has no duration band for this case.
+       * Full building: design + construction one after the other (when both bands exist).
+       */
       weeks: { min: number; max: number } | null;
+      /** Full building only: the two parts of the time (null if the construction band is missing) */
+      phases: { design: { min: number; max: number }; construction: { min: number; max: number } } | null;
       /** True if the rate or the duration band used is a sample → show the "demo rates" label */
       isSample: boolean;
       /** True if the minimum total of this work type ({@link minimumFor}) raised either end of the range */
@@ -132,9 +138,18 @@ export function estimate(input: EstimateInput, table: RateTable): EstimateResult
   const coefficient = table.zones[zone];
   if (!(coefficient > 0)) return { status: 'unavailable', reason: 'no_zone' };
 
-  const band = table.durations.find(
-    (b) => b.workType === workType && quantity >= b.from && (b.to === null || quantity < b.to),
-  );
+  const bandFor = (key: RateKey) =>
+    table.durations.find((b) => b.workType === key && quantity >= b.from && (b.to === null || quantity < b.to));
+  const band = bandFor(workType);
+  // full building: the building is built after it is designed, so the two times add up
+  const buildBand = workType === 'full_building' ? bandFor('construction') : undefined;
+  const span = (b: DurationBand) => ({ min: b.minWeeks, max: b.maxWeeks });
+  const phases = band && buildBand ? { design: span(band), construction: span(buildBand) } : null;
+  const weeks = phases
+    ? { min: phases.design.min + phases.construction.min, max: phases.design.max + phases.construction.max }
+    : band
+      ? span(band)
+      : null;
 
   const part = (row: RateRow) => ({ min: roundTo(quantity * row.min * coefficient), max: roundTo(quantity * row.max * coefficient) });
   const design = part(rate);
@@ -161,8 +176,9 @@ export function estimate(input: EstimateInput, table: RateTable): EstimateResult
     cost: { min: Math.max(raw.min, floor), max: Math.max(raw.max, floor) },
     parts,
     includes: INCLUDES[workType],
-    weeks: band ? { min: band.minWeeks, max: band.maxWeeks } : null,
-    isSample: sample || (band?.isSample ?? false),
+    weeks,
+    phases,
+    isSample: sample || (band?.isSample ?? false) || (buildBand?.isSample ?? false),
     minimumApplied: raw.min < floor,
     minimum: floor,
   };

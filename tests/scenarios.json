@@ -143,7 +143,7 @@
     },
     "expect": {
       "persona": "organic_natural", "tier": "standard",
-      "estimate": { "min": 31512000000, "max": 42120000000, "weeks": [12, 20] },
+      "estimate": { "min": 31512000000, "max": 42120000000, "weeks": [90, 124] },
       "lines": ["goal_value", "regulations_check", "ground_residential", "orient_unknown"],
       "flags": ["check_regulations"]
     }

@@ -4,7 +4,7 @@ import { PALETTES } from '../config/palettes';
 import { isComplete, workTypeOf, type Answers, type CountersValue, type LocationValue, type WorkType } from '../config/questions';
 import type { EstimateResult } from '../estimate/engine';
 import { INCLUDES } from '../estimate/engine';
-import { includesNote, minimumNote, totalRange } from '../estimate/format';
+import { includesNote, minimumNote, timeLine, totalRange } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import type { StoredLead } from './leadStore';
 
@@ -132,7 +132,7 @@ export function summarizeEstimate(est: EstimateResult | null, t: Translate, work
     tier: s(`estimate.tiers.${est.tier}`),
     quantity: `${n(est.quantity)} ${s(`units.${est.unit}`)}`,
     coefficient: `× ${n(est.coefficient)}`,
-    time: est.weeks ? s('estimate.weeks', { min: n(est.weeks.min), max: n(est.weeks.max) }) : s('experience.estimateCard.noTime'),
+    time: timeLine(est, t, n) ?? s('experience.estimateCard.noTime'),
     isSample: est.isSample,
   };
 }

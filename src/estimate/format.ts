@@ -43,3 +43,36 @@ export function minimumNote(est: Ok, t: Translate, n: Num, workType?: WorkTypeOr
   const a = amount(perFloor ? est.minimum / est.quantity : est.minimum, n);
   return String(t(perFloor ? 'estimate.minimumFloor' : 'estimate.minimum', { amount: `${a.v} ${String(t(`estimate.money.${a.unit}`))}` }));
 }
+
+type Span = { min: number; max: number };
+/** Weeks per month, for showing long spans in months */
+const WEEKS_PER_MONTH = 52 / 12;
+/** A span of a year or more reads in months («۱۲ تا ۱۸ ماه»); shorter ones stay in weeks */
+export const MONTHS_FROM_WEEKS = 52;
+
+/** One span of time: «۸ تا ۱۴ هفته» or, from a year on, «۱۲ تا ۱۸ ماه» */
+export function span(w: Span, t: Translate, n: Num): string {
+  if (w.max < MONTHS_FROM_WEEKS) return String(t('estimate.weeks', { min: n(w.min), max: n(w.max) }));
+  const m = (v: number) => n(Math.round(v / WEEKS_PER_MONTH));
+  return String(t('estimate.months', { min: m(w.min), max: m(w.max) }));
+}
+
+/**
+ * The time as the client reads it, or null when the office has no band.
+ * Full building: the total, and its parts «طراحی ۸ تا ۱۴ هفته + اجرا ۱۲ تا ۱۸ ماه» (Elena, Aban 1405).
+ * Requests saved before then have no `phases`: only the total.
+ */
+export function timeParts(est: Pick<Ok, 'weeks'> & { phases?: Ok['phases'] }, t: Translate, n: Num): { total: string; parts: string | null } | null {
+  if (!est.weeks) return null;
+  const parts = est.phases
+    ? String(t('estimate.timeParts', { design: span(est.phases.design, t, n), build: span(est.phases.construction, t, n) }))
+    : null;
+  return { total: span(est.weeks, t, n), parts };
+}
+
+/** One line for the email, the admin panel and the CSV: «۱۴ تا ۲۱ ماه (طراحی … + اجرا …)» */
+export function timeLine(est: Pick<Ok, 'weeks'> & { phases?: Ok['phases'] }, t: Translate, n: Num): string | null {
+  const tp = timeParts(est, t, n);
+  if (!tp) return null;
+  return tp.parts ? `${tp.total} (${tp.parts})` : tp.total;
+}
