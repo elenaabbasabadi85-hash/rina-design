@@ -353,7 +353,7 @@ console.log(`  final stage: ${end.stage}`);
     // the example table under the editor is for the standard tier: it must follow a standard-rate edit live
     const ex = admin.getByTestId(`example-${lead.answers.A1}`);
     const before = await ex.textContent();
-    await admin.locator(`[id="rate-${lead.answers.A1}/standard/max"]`).fill('۲');
+    await admin.locator(`[id="rate-${lead.answers.A1}/standard/max"]`).fill('۹۹۹۹'); // above every sample minimum, so only the edit below can fail validation
     const after = await ex.textContent();
     if (after === before) throw new Error('example estimate did not follow the edit');
     // the request's own tier (the walk picks luxury): validation, then a higher rate

@@ -6,6 +6,7 @@ import { buildManagerEmail } from '../email/managerEmail';
 import { estimate, estimateInputFromAnswers, type EstimateResult } from '../estimate/engine';
 import i18n from '../i18n';
 import type { StoredLead } from '../lead/leadStore';
+import { workTypeOf } from '../config/questions';
 import { summarizeEstimate, summarizeLead, type LeadSummary } from '../lead/leadSummary';
 import { btnGhost, btnPrimary, card, sectionTitle } from './ui';
 
@@ -108,7 +109,7 @@ function LeadDetail({ lead, sum, onBack }: { lead: StoredLead; sum: LeadSummary;
   const saw = lead.estimate?.status === 'ok' ? lead.estimate : null;
   const nowOk = now?.status === 'ok' ? now : null;
   const changed = !!saw && !!nowOk && (saw.cost.min !== nowOk.cost.min || saw.cost.max !== nowOk.cost.max);
-  const nowSum = summarizeEstimate(now, tFa());
+  const nowSum = summarizeEstimate(now, tFa(), workTypeOf(lead.answers));
 
   const c = sum.contact;
   const b = sum.brief;
@@ -241,8 +242,10 @@ function LeadDetail({ lead, sum, onBack }: { lead: StoredLead; sum: LeadSummary;
         {est ? (
           <>
             <p className="text-xs text-ink-muted">{t('admin.leads.estimateSaw')}</p>
-            <p className={`${est.minimum ? 'mb-1' : 'mb-3'} text-2xl font-bold text-accent`}>{est.range}</p>
-            {est.minimum && <p className="mb-3 text-[13px] text-ink-muted">{est.minimum}</p>}
+            <p className="mb-1 text-2xl font-bold text-accent">{est.range}</p>
+            {est.includes && <p className="mb-1 text-[13px]">{est.includes}</p>}
+            {est.minimum && <p className="mb-1 text-[13px] text-ink-muted">{est.minimum}</p>}
+            <div className="mb-3" />
             <Rows
               rows={[
                 [t('email.fields.tier'), est.tier],

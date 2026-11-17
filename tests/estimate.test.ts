@@ -4,6 +4,7 @@ import {
   estimate,
   estimateInputFromAnswers,
   MIN_FEE,
+  minimumFor,
   suggestQualityTier,
   tomanToUsd,
   zoneOf,
@@ -24,14 +25,15 @@ describe('estimate: quantity × [min, max] × zone', () => {
     ['interior design, std, 100 m², district 10', { workType: 'interior_design', quantity: 100, zone: 'tehran_9_15', tier: 'standard' }, [100e6, 180e6], [6, 10]],
     ['interior design, economy, 60 m², district 2', { workType: 'interior_design', quantity: 60, zone: 'tehran_1_3', tier: 'economy' }, [50e6, 62e6], [3, 5]], // 39 → studio minimum 50; 62.4 → 62
     ['interior design, luxury, 300 m² (band edge → 300+)', { workType: 'interior_design', quantity: 300, zone: 'tehran_9_15', tier: 'luxury' }, [750e6, 1350e6], [16, 24]],
-    ['interior renovation, std, 79 m² (just under 80)', { workType: 'interior_renovation', quantity: 79, zone: 'tehran_16_22', tier: 'standard' }, [2765e6, 3950e6], [8, 12]],
-    ['interior renovation, luxury, 150 m² province', { workType: 'interior_renovation', quantity: 150, zone: 'province', tier: 'luxury' }, [7650e6, 11475e6], [16, 26]],
+    ['interior renovation, std, 79 m² (just under 80)', { workType: 'interior_renovation', quantity: 79, zone: 'tehran_16_22', tier: 'standard' }, [790e6, 1106e6], [8, 12]], // 79 × 10–14
+    ['interior renovation, luxury, 150 m² province', { workType: 'interior_renovation', quantity: 150, zone: 'province', tier: 'luxury' }, [1785e6, 2550e6], [16, 26]], // 150 × 14–20 × 0.85
     ['facade design, std, 1 floor, district 2', { workType: 'facade_design', quantity: 1, zone: 'tehran_1_3', tier: 'standard' }, [65e6, 104e6], [4, 7]],
     ['facade design, luxury, 6 floors (band 6+)', { workType: 'facade_design', quantity: 6, zone: 'tehran_9_15', tier: 'luxury' }, [600e6, 1080e6], [10, 16]],
-    ['facade renovation, std, 3 floors province', { workType: 'facade_renovation', quantity: 3, zone: 'province', tier: 'standard' }, [1275e6, 2040e6], [12, 18]],
-    ['full building, std, 300 m² land, district 1', { workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' }, [234e6, 390e6], [12, 20]],
-    ['full building, economy, 1000 m², district 15 (band 800+)', { workType: 'full_building', quantity: 1000, zone: 'tehran_9_15', tier: 'economy' }, [300e6, 500e6], [16, 28]],
-    ['full building, luxury, 240 m², province (band < 300)', { workType: 'full_building', quantity: 240, zone: 'province', tier: 'luxury' }, [306e6, 612e6], [8, 14]],
+    ['facade renovation, std, 3 floors province', { workType: 'facade_renovation', quantity: 3, zone: 'province', tier: 'standard' }, [2550e6, 4080e6], [12, 18]], // 3 × 1000–1600 × 0.85
+    // full building = construction (50–60 / 60–80 / 80–100 per m²) + design fee, both × zone
+    ['full building, std, 300 m², district 1', { workType: 'full_building', quantity: 300, zone: 'tehran_1_3', tier: 'standard' }, [23634e6, 31590e6], [12, 20]], // 23,400 + 234 · 31,200 + 390
+    ['full building, economy, 1000 m², district 15 (band 800+)', { workType: 'full_building', quantity: 1000, zone: 'tehran_9_15', tier: 'economy' }, [50300e6, 60500e6], [16, 28]],
+    ['full building, luxury, 240 m², province (band < 300)', { workType: 'full_building', quantity: 240, zone: 'province', tier: 'luxury' }, [16626e6, 21012e6], [8, 14]], // 16,320 + 306 · 20,400 + 612
     ['decimal area 85.3 m² rounds to whole million', { workType: 'interior_design', quantity: 85.3, zone: 'tehran_9_15', tier: 'standard' }, [85e6, 154e6], [6, 10]], // 85.3 → 85, 153.54 → 154
   ];
 
@@ -99,11 +101,19 @@ describe('estimate never guesses', () => {
   it('sample rates as Elena gave them (million toman), design fee well below execution', () => {
     const m = (w: string, tier: string) => { const r = T.rates.find((x) => x.workType === w && x.tier === tier)!; return [r.min / 1e6, r.max / 1e6]; };
     expect(m('interior_design', 'standard')).toEqual([1, 1.8]);
-    expect(m('interior_renovation', 'luxury')).toEqual([60, 90]);
-    expect(m('facade_renovation', 'luxury')).toEqual([900, 1500]);
+    // Aban 1405: renovation and construction from the Tehran market, facade renovation doubled
+    expect(m('interior_renovation', 'economy')).toEqual([8, 10]);
+    expect(m('interior_renovation', 'standard')).toEqual([10, 14]);
+    expect(m('interior_renovation', 'luxury')).toEqual([14, 20]);
+    expect(m('facade_renovation', 'standard')).toEqual([1000, 1600]);
+    expect(m('facade_renovation', 'luxury')).toEqual([1800, 3000]);
+    expect(m('construction', 'economy')).toEqual([50, 60]);
+    expect(m('construction', 'standard')).toEqual([60, 80]);
+    expect(m('construction', 'luxury')).toEqual([80, 100]);
     expect(m('full_building', 'economy')).toEqual([0.3, 0.5]);
     for (const tier of ['economy', 'standard', 'luxury']) {
-      expect(m('interior_design', tier)[1]! * 5).toBeLessThan(m('interior_renovation', tier)[0]!);
+      expect(m('interior_design', tier)[1]! * 3).toBeLessThan(m('interior_renovation', tier)[0]!);
+      expect(m('full_building', tier)[1]! * 10).toBeLessThan(m('construction', tier)[0]!);
       expect(m('facade_design', tier)[1]!).toBeLessThan(m('facade_renovation', tier)[0]!);
     }
     expect(T.rates.every((r) => r.isSample)).toBe(true);
@@ -171,7 +181,7 @@ describe('tomanToUsd', () => {
   it('no rate → undefined', () => expect(tomanToUsd(1_000_000, 0)).toBeUndefined());
 });
 
-describe('studio minimum: 50M toman, × floors for facade work (Elena, 23 Aban 1405)', () => {
+describe('minimum totals: design 50M (× floors for facade design), renovation 400M, full building 5B', () => {
   const WORKS = ['interior_design', 'interior_renovation', 'facade_design', 'facade_renovation', 'full_building'] as const;
   const ZONES = ['tehran_1_3', 'tehran_4_8', 'tehran_9_15', 'tehran_16_22', 'province'] as const;
   const TIERS = ['economy', 'standard', 'luxury'] as const;
@@ -182,7 +192,8 @@ describe('studio minimum: 50M toman, × floors for facade work (Elena, 23 Aban 1
         for (const tier of TIERS)
           for (const quantity of [1, 2, 3, 7, 10, 25, 40, 60, 120, 500]) {
             const r = ok({ workType, quantity, zone, tier });
-            const floor = MIN_FEE * (r.unit === 'floor' ? quantity : 1);
+            const floor = minimumFor(workType, quantity);
+            expect(r.minimum).toBe(floor);
             expect(r.cost.min).toBeGreaterThanOrEqual(floor);
             expect(r.cost.max).toBeGreaterThanOrEqual(r.cost.min);
           }
@@ -213,14 +224,48 @@ describe('studio minimum: 50M toman, × floors for facade work (Elena, 23 Aban 1
     expect(r.minimumApplied).toBe(false);
   });
 
+  it('the minimum of each work type', () => {
+    expect(minimumFor('interior_design', 30)).toBe(MIN_FEE);
+    expect(minimumFor('facade_design', 3)).toBe(3 * MIN_FEE);
+    expect(minimumFor('interior_renovation', 30)).toBe(400e6);
+    expect(minimumFor('facade_renovation', 3)).toBe(400e6); // a total, not per floor
+    expect(minimumFor('full_building', 50)).toBe(5_000e6);
+  });
+
+  it('small renovation and small building: raised to their minimum, after the zone coefficient', () => {
+    const reno = ok({ workType: 'interior_renovation', quantity: 30, zone: 'province', tier: 'economy' }); // 204–255M raw
+    expect(reno.cost).toEqual({ min: 400e6, max: 400e6 });
+    expect(reno.minimumApplied).toBe(true);
+    const fb = ok({ workType: 'full_building', quantity: 60, zone: 'province', tier: 'standard' }); // ~3.09–4.13B raw
+    expect(fb.cost).toEqual({ min: 5_000e6, max: 5_000e6 });
+    const half = ok({ workType: 'full_building', quantity: 70, zone: 'tehran_9_15', tier: 'standard' }); // 4,242–5,670M raw
+    expect(half.cost).toEqual({ min: 5_000e6, max: 5_670e6 });
+  });
+
+  it('full building: total = construction + design fee, and both parts are reported', () => {
+    const r = ok({ workType: 'full_building', quantity: 300, zone: 'tehran_9_15', tier: 'standard' });
+    expect(r.parts).toEqual({ design: { min: 180e6, max: 300e6 }, construction: { min: 18_000e6, max: 24_000e6 } });
+    expect(r.cost).toEqual({ min: 18_180e6, max: 24_300e6 });
+    expect(r.includes).toBe('design_construction');
+    expect(ok({ workType: 'interior_design', quantity: 100, zone: 'tehran_9_15', tier: 'standard' }).includes).toBe('design');
+    expect(ok({ workType: 'facade_renovation', quantity: 2, zone: 'tehran_9_15', tier: 'standard' }).includes).toBe('execution');
+  });
+
+  it('full building without a construction rate is unavailable (never just the design fee)', () => {
+    const table: RateTable = { ...T, rates: T.rates.filter((r) => r.workType !== 'construction') };
+    expect(estimate({ workType: 'full_building', quantity: 300, zone: 'tehran_9_15', tier: 'standard' }, table)).toEqual({ status: 'unavailable', reason: 'no_rate' });
+  });
+
   it('still holds after the office lowers rates in /admin', () => {
     const cheap: RateTable = {
       ...T,
       rates: T.rates.map((row) => ({ ...row, min: 1_000, max: 2_000 })),
     };
     const r = ok({ workType: 'facade_renovation', quantity: 4, zone: 'province', tier: 'luxury' }, cheap);
-    expect(r.cost).toEqual({ min: 200e6, max: 200e6 });
+    expect(r.cost).toEqual({ min: 400e6, max: 400e6 });
     const r2 = ok({ workType: 'full_building', quantity: 900, zone: 'tehran_16_22', tier: 'standard' }, cheap);
-    expect(r2.cost).toEqual({ min: 50e6, max: 50e6 });
+    expect(r2.cost).toEqual({ min: 5_000e6, max: 5_000e6 });
+    const r3 = ok({ workType: 'facade_design', quantity: 4, zone: 'province', tier: 'luxury' }, cheap);
+    expect(r3.cost).toEqual({ min: 200e6, max: 200e6 });
   });
 });

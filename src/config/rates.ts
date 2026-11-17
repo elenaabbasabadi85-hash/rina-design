@@ -1,4 +1,4 @@
-import type { DurationBand, RateRow, RateTable } from '../estimate/engine';
+import type { DurationBand, RateKey, RateRow, RateTable } from '../estimate/engine';
 
 /**
  * SAMPLE rates (Elena, 22 Aban 1405) — the office's worksheet (rina-design-rates-worksheet.md) is
@@ -7,13 +7,16 @@ import type { DurationBand, RateRow, RateTable } from '../estimate/engine';
  * edits it per browser (rateStore.ts).
  *
  * Design work (interior_design, facade_design, full_building) is the office's DESIGN FEE;
- * renovation (interior_renovation, facade_renovation) is the EXECUTION cost. The first sample
- * table priced interior design like execution, about 5× too high.
+ * renovation (interior_renovation, facade_renovation) is the EXECUTION cost. A full building also
+ * adds `construction` (building cost per m² of total built area) to its design fee.
+ *
+ * Aban 1405 update (Elena, Tehran market, autumn 1405): construction 50–60 / 60–80 / 80–100 per m²;
+ * interior renovation 8–10 / 10–14 / 14–20 per m²; facade renovation doubled. Design fees unchanged.
  */
 
 const M = 1_000_000; // toman
 const tiers = (
-  workType: RateRow['workType'],
+  workType: RateKey,
   unit: RateRow['unit'],
   [eco, std, lux]: [[number, number], [number, number], [number, number]],
 ): RateRow[] => [
@@ -29,10 +32,11 @@ export const SAMPLE_RATE_TABLE: RateTable = {
   // million toman: per m² (interior, full building) or per floor (facade)
   rates: [
     ...tiers('interior_design', 'm2', [[0.5, 0.8], [1, 1.8], [2.5, 4.5]]),
-    ...tiers('interior_renovation', 'm2', [[20, 30], [35, 50], [60, 90]]),
+    ...tiers('interior_renovation', 'm2', [[8, 10], [10, 14], [14, 20]]),
     ...tiers('facade_design', 'floor', [[25, 40], [50, 80], [100, 180]]),
-    ...tiers('facade_renovation', 'floor', [[300, 450], [500, 800], [900, 1500]]),
-    ...tiers('full_building', 'm2', [[0.3, 0.5], [0.6, 1], [1.5, 3]]),
+    ...tiers('facade_renovation', 'floor', [[600, 900], [1000, 1600], [1800, 3000]]),
+    ...tiers('full_building', 'm2', [[0.3, 0.5], [0.6, 1], [1.5, 3]]), // design fee
+    ...tiers('construction', 'm2', [[50, 60], [60, 80], [80, 100]]), // full building: the building itself
   ],
   zones: {
     tehran_1_3: 1.3,

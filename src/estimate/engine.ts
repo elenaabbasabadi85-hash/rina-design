@@ -5,8 +5,9 @@ import { branchOf, workTypeOf } from '../config/questions';
 import { QUALITY_PRIORITY_THRESHOLD } from '../config/scoring';
 
 /**
- * Estimate = quantity × [min rate, max rate] × zone coefficient (RINA-PLAN-v3 §4).
- * quantity = useful area (m²), land area (m², full building) or number of floors (facade).
+ * Estimate = quantity × [min rate, max rate] × zone coefficient (RINA-PLAN-v3 §4) — the TOTAL project price.
+ * quantity = useful area (m²), total built area (m², full building) or number of floors (facade).
+ * Full building = construction (per m² of built area) + the design fee, both × the zone coefficient.
  * The client is never asked for a budget. Rates come only from the office's table:
  * if a rate is missing the result is "unavailable" — this engine never guesses a number.
  */
@@ -14,8 +15,25 @@ import { QUALITY_PRIORITY_THRESHOLD } from '../config/scoring';
 export type ZoneGroup = 'tehran_1_3' | 'tehran_4_8' | 'tehran_9_15' | 'tehran_16_22' | 'province';
 export type Unit = 'm2' | 'floor';
 
+/**
+ * A row of the rate table: one per work type, plus `construction` — the building cost per m² that a
+ * full-building job adds to its design fee (Elena, Aban 1405).
+ */
+export type RateKey = WorkType | 'construction';
+export type WorkTypeOrKey = RateKey;
+
+/** What a total covers, for the line under it («شامل طراحی و اجرا») */
+export type Includes = 'design' | 'execution' | 'design_construction';
+export const INCLUDES: Readonly<Record<WorkType, Includes>> = {
+  interior_design: 'design',
+  facade_design: 'design',
+  interior_renovation: 'execution',
+  facade_renovation: 'execution',
+  full_building: 'design_construction',
+};
+
 export interface RateRow {
-  workType: WorkType;
+  workType: RateKey;
   tier: QualityTier;
   unit: Unit;
   /** Toman per unit */
@@ -55,14 +73,19 @@ export type EstimateResult =
       unit: Unit;
       quantity: number;
       coefficient: number;
-      /** Toman, rounded to the nearest 1,000,000 */
+      /** Total project price, toman, rounded to the nearest 1,000,000 */
       cost: { min: number; max: number };
+      /** Full building only: the two parts of the total (before the minimum) */
+      parts: { design: { min: number; max: number }; construction: { min: number; max: number } } | null;
+      includes: Includes;
       /** null when the office has no duration band for this case */
       weeks: { min: number; max: number } | null;
       /** True if the rate or the duration band used is a sample → show the "demo rates" label */
       isSample: boolean;
-      /** True if the studio minimum ({@link MIN_FEE} × floors) raised either end of the range */
+      /** True if the minimum total of this work type ({@link minimumFor}) raised either end of the range */
       minimumApplied: boolean;
+      /** The minimum total that applies to this job (toman) */
+      minimum: number;
     }
   | { status: 'unavailable'; reason: 'no_rate' | 'invalid_quantity' | 'no_zone' };
 
@@ -70,14 +93,24 @@ export const ROUND_TO = 1_000_000;
 const roundTo = (v: number) => Math.round(v / ROUND_TO) * ROUND_TO;
 
 /**
- * Studio minimum (Elena, 23 Aban 1405): no estimate is ever below 50 million toman, for every work
- * type; for jobs counted in floors (facade) the minimum is 50M × floors. Applied in the engine, after
- * the zone coefficient and to both ends of the range, so it also holds after rate edits in /admin.
+ * Minimum totals (Elena, Aban 1405). Design-only work: 50 million toman (× floors when counted in
+ * floors, i.e. facade design). Renovation (execution), interior or facade: 400 million. Full building
+ * (design + construction): 5 billion. Applied in the engine, after the zone coefficient and to both
+ * ends of the range, so they also hold after rate edits in /admin.
  */
 export const MIN_FEE = 50_000_000;
+export const MIN_TOTAL: Readonly<Record<WorkType, number>> = {
+  interior_design: MIN_FEE,
+  facade_design: MIN_FEE,
+  interior_renovation: 400_000_000,
+  facade_renovation: 400_000_000,
+  full_building: 5_000_000_000,
+};
+/** Work types whose minimum is per floor */
+export const MIN_PER_FLOOR: ReadonlySet<WorkType> = new Set<WorkType>(['facade_design']);
 
-export function minimumFor(unit: Unit, quantity: number): number {
-  return MIN_FEE * (unit === 'floor' ? quantity : 1);
+export function minimumFor(workType: WorkType, quantity: number): number {
+  return MIN_TOTAL[workType] * (MIN_PER_FLOOR.has(workType) ? quantity : 1);
 }
 
 export function zoneOf(location: LocationValue | undefined): ZoneGroup | undefined {
@@ -103,20 +136,35 @@ export function estimate(input: EstimateInput, table: RateTable): EstimateResult
     (b) => b.workType === workType && quantity >= b.from && (b.to === null || quantity < b.to),
   );
 
-  const floor = minimumFor(rate.unit, quantity);
-  const rawMin = roundTo(quantity * rate.min * coefficient);
-  const rawMax = roundTo(quantity * rate.max * coefficient);
+  const part = (row: RateRow) => ({ min: roundTo(quantity * row.min * coefficient), max: roundTo(quantity * row.max * coefficient) });
+  const design = part(rate);
+  let parts: Extract<EstimateResult, { status: 'ok' }>['parts'] = null;
+  let raw = design;
+  let sample = rate.isSample;
+  if (workType === 'full_building') {
+    // the building itself: per m² of total built area, on top of the design fee
+    const build = table.rates.find((r) => r.workType === 'construction' && r.tier === tier);
+    if (!build || !(build.min > 0) || !(build.max >= build.min) || build.unit !== rate.unit) return { status: 'unavailable', reason: 'no_rate' };
+    const construction = part(build);
+    parts = { design, construction };
+    raw = { min: design.min + construction.min, max: design.max + construction.max };
+    sample ||= build.isSample;
+  }
 
+  const floor = minimumFor(workType, quantity);
   return {
     status: 'ok',
     tier,
     unit: rate.unit,
     quantity,
     coefficient,
-    cost: { min: Math.max(rawMin, floor), max: Math.max(rawMax, floor) },
+    cost: { min: Math.max(raw.min, floor), max: Math.max(raw.max, floor) },
+    parts,
+    includes: INCLUDES[workType],
     weeks: band ? { min: band.minWeeks, max: band.maxWeeks } : null,
-    isSample: rate.isSample || (band?.isSample ?? false),
-    minimumApplied: rawMin < floor,
+    isSample: sample || (band?.isSample ?? false),
+    minimumApplied: raw.min < floor,
+    minimum: floor,
   };
 }
 

@@ -1,5 +1,3 @@
-# Never upload these with `vercel` from this laptop (RINA-PLAN-v3 §2):
-# internet inspiration photos and the local class build that contains copies of them.
+# Not needed on Vercel: raw reference material (the site uses public/assets/photos/) and local screenshots.
 references/
-dist-class/
 screenshots/

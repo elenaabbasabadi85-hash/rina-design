@@ -28,7 +28,7 @@
     },
     "expect": {
       "persona": "contemporary_minimal", "tier": "standard",
-      "estimate": { "min": 3220000000, "max": 4600000000, "weeks": [12, 18] },
+      "estimate": { "min": 920000000, "max": 1288000000, "weeks": [12, 18] },
       "lines": ["need_daylight", "wfh", "layout_open", "space_kitchen", "space_living"],
       "flags": []
     }
@@ -95,7 +95,7 @@
     },
     "expect": {
       "persona": "japandi", "tier": "standard",
-      "estimate": { "min": 2450000000, "max": 3500000000, "weeks": [8, 12] },
+      "estimate": { "min": 700000000, "max": 980000000, "weeks": [8, 12] },
       "lines": ["need_privacy_noise", "old_building", "children", "occupied", "reading_calm"],
       "flags": ["inspect_utilities", "child_safety", "phased_execution"]
     }
@@ -127,7 +127,7 @@
     },
     "expect": {
       "persona": "neoclassical_luxury", "tier": "economy",
-      "estimate": { "min": 510000000, "max": 765000000, "weeks": [8, 12] },
+      "estimate": { "min": 1020000000, "max": 1530000000, "weeks": [8, 12] },
       "lines": ["goal_wear", "old_building", "occupied", "orient_north", "regulations_known"],
       "flags": ["inspect_utilities", "phased_execution"]
     }
@@ -143,7 +143,7 @@
     },
     "expect": {
       "persona": "organic_natural", "tier": "standard",
-      "estimate": { "min": 312000000, "max": 520000000, "weeks": [12, 20] },
+      "estimate": { "min": 31512000000, "max": 42120000000, "weeks": [12, 20] },
       "lines": ["goal_value", "regulations_check", "ground_residential", "orient_unknown"],
       "flags": ["check_regulations"]
     }
@@ -159,7 +159,7 @@
     },
     "expect": {
       "persona": "japandi", "percentMax": 50, "tier": "standard",
-      "estimate": { "min": 4025000000, "max": 5750000000, "weeks": [12, 18] },
+      "estimate": { "min": 1150000000, "max": 1610000000, "weeks": [12, 18] },
       "lines": ["need_circulation", "exp_trust", "brand_in_progress", "visitors_waiting", "space_whole"],
       "flags": []
     }

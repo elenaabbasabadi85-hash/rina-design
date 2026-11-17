@@ -1,9 +1,10 @@
 import { activeAdjustments, analysisFor, toInsights, type AnalysisSource, type Insight } from '../analysis/contract';
 import { buildBrief } from '../brief/buildBrief';
 import { PALETTES } from '../config/palettes';
-import { isComplete, type Answers, type CountersValue, type LocationValue } from '../config/questions';
+import { isComplete, workTypeOf, type Answers, type CountersValue, type LocationValue, type WorkType } from '../config/questions';
 import type { EstimateResult } from '../estimate/engine';
-import { millionRange, minimumNote } from '../estimate/format';
+import { INCLUDES } from '../estimate/engine';
+import { includesNote, minimumNote, totalRange } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import type { StoredLead } from './leadStore';
 
@@ -50,9 +51,11 @@ export function insightText(i: Insight, t: Translate): string {
 }
 
 export interface EstimateSummary {
-  /** "۴۵۰ تا ۶۰۰ میلیون تومان" */
+  /** The total: "۴۵۰ تا ۶۰۰ میلیون تومان", "۱۸ تا ۲۴ میلیارد تومان" */
   range: string;
-  /** "includes the studio minimum…" when the 50M minimum raised the range, else null */
+  /** What the total covers: «شامل طراحی و اجرا» */
+  includes: string;
+  /** "includes the minimum total…" when the minimum raised the range, else null */
   minimum: string | null;
   tier: string;
   quantity: string;
@@ -114,12 +117,18 @@ function projectRows(a: Answers, s: (k: string, o?: Record<string, unknown>) => 
   return rows.filter(([, v]) => v);
 }
 
-export function summarizeEstimate(est: EstimateResult | null, t: Translate): EstimateSummary | null {
+/**
+ * `workType` fills in what requests saved before the Aban 1405 pricing did not store
+ * (what the total includes, the minimum that applied).
+ */
+export function summarizeEstimate(est: EstimateResult | null, t: Translate, workType?: WorkType): EstimateSummary | null {
   if (est?.status !== 'ok') return null;
   const s = (k: string, o?: Record<string, unknown>) => String(t(k, o));
+  const includes = est.includes ?? (workType ? INCLUDES[workType] : undefined);
   return {
-    range: millionRange(est, t, n),
-    minimum: minimumNote(est, t, n),
+    range: totalRange(est, t, n),
+    includes: includes ? includesNote({ includes }, t) : '',
+    minimum: est.minimum === undefined ? null : minimumNote(est, t, n, workType),
     tier: s(`estimate.tiers.${est.tier}`),
     quantity: `${n(est.quantity)} ${s(`units.${est.unit}`)}`,
     coefficient: `× ${n(est.coefficient)}`,
@@ -180,6 +189,6 @@ export function summarizeLead(lead: StoredLead, t: Translate): LeadSummary {
     insights: analysis
       ? { source: analysis.source, items: toInsights(analysis.result).map((i) => ({ id: i.id, kind: i.kind, text: insightText(i, t), removed: removed.has(i.id) })) }
       : null,
-    estimate: summarizeEstimate(lead.estimate, t),
+    estimate: summarizeEstimate(lead.estimate, t, workTypeOf(lead.answers)),
   };
 }

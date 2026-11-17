@@ -149,8 +149,8 @@
       "hint": "Between 10 and 5000 m²"
     },
     "A4L": {
-      "title": "Plot area",
-      "hint": "Between 10 and 5000 m²"
+      "title": "Total built area",
+      "hint": "All floors together, 10 to 5,000 m²"
     },
     "A4F": {
       "title": "Number of floors",
@@ -701,10 +701,23 @@
     "range": "{{min}} – {{max}}",
     "weeks": "{{min}}–{{max}} weeks",
     "sample": "Demo version: sample rates",
-    "minimum": "Includes the studio minimum fee: {{amount}} million toman",
-    "minimumFloor": "Includes the studio minimum fee: {{amount}} million toman per floor",
+    "minimum": "Includes the minimum for this kind of work: {{amount}} toman",
+    "minimumFloor": "Includes the minimum for this kind of work: {{amount}} toman per floor",
     "disclaimer": "This is an approximate estimate; the final price is set after a site visit and review by Rina Design's experts.",
-    "unavailable": "Our experts will provide an estimate for this after review."
+    "unavailable": "Our experts will provide an estimate for this after review.",
+    "money": {
+      "million": "million",
+      "billion": "billion",
+      "toman": "toman",
+      "range": "{{min}}–{{max}} {{unit}} toman",
+      "rangeMixed": "{{min}} {{minUnit}} – {{max}} {{maxUnit}} toman",
+      "single": "{{v}} {{unit}} toman"
+    },
+    "includes": {
+      "design": "Includes design",
+      "execution": "Includes execution",
+      "design_construction": "Includes design and construction"
+    }
   },
   "experience": {
     "loading": "Preparing the space…",
@@ -801,7 +814,8 @@
       "time": "Approximate time: {{min}}–{{max}} weeks",
       "noTime": "Our experts will advise on timing",
       "level": "{{tier}} level",
-      "register": "Request a consultation"
+      "register": "Request a consultation",
+      "total": "Total project price"
     },
     "form": {
       "title": "Request a consultation",

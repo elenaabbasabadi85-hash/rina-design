@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { QualityTier } from './personas';
-import type { WorkType } from './questions';
+import type { RateKey } from '../estimate/engine';
 import type { RateTable, ZoneGroup } from '../estimate/engine';
 import { SAMPLE_RATE_TABLE } from './rates';
 
@@ -19,7 +19,7 @@ export const RATE_LIMITS = { min: 100_000, max: 100_000_000_000 } as const;
 export const ZONE_LIMITS = { min: 0.3, max: 3 } as const;
 
 export interface RateEdit {
-  workType: WorkType;
+  workType: RateKey;
   tier: QualityTier;
   min: number;
   max: number;

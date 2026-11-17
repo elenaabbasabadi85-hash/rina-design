@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { analysisFor, sanitizeText, toInsights } from '../analysis/contract';
 import { isValidAnswer, visibleQuestions, type LocationValue, type NumberQuestion, type Question } from '../config/questions';
 import { analysisOf, currentQuestion } from '../flow/store';
+import { totalRange } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import { EmailPreview } from '../email/EmailPreview';
 import { buildManagerEmail, type ManagerEmail } from '../email/managerEmail';
@@ -523,7 +524,7 @@ function FormDialog() {
     [
       t('experience.form.summary.estimate'),
       result?.status === 'ok'
-        ? t('experience.estimateCard.millionRange', { min: formatNumber(result.cost.min / 1e6, lang), max: formatNumber(result.cost.max / 1e6, lang) })
+        ? totalRange(result, t, (v) => formatNumber(v, lang))
         : '',
     ],
   ];

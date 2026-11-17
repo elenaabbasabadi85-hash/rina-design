@@ -1,26 +1,12 @@
 import { create } from 'zustand';
+import { PHOTO_SOURCES, photoUrl } from '../../config/photos';
 import type { G } from './canvas2d';
 
 /**
- * Real inspiration photos for the LOCAL class build only (scripts/classPhotos.ts, `npm run class`).
- * In every normal and Vercel build VITE_CLASS_PHOTOS is not defined, CLASS_PHOTOS is empty, no
- * image is ever requested, and drawPhoto always returns false (the procedural picture is drawn).
+ * Real photos for the image pairs and the portfolio (src/config/photos.ts), in every build.
+ * Each one is fetched the first time a panel draws it; until then (or if it fails) the procedural
+ * picture is drawn, and the panel repaints when the photo arrives.
  */
-
-function parse(raw: unknown): Record<string, string> {
-  if (typeof raw !== 'string') return {};
-  try {
-    const v = JSON.parse(raw) as unknown;
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-    return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].startsWith('/class-photos/')));
-  } catch {
-    return {};
-  }
-}
-
-/** key (`C1.right`, `portfolio.niloufar`…) → URL of the local copy */
-export const CLASS_PHOTOS: Readonly<Record<string, string>> = parse(import.meta.env.VITE_CLASS_PHOTOS);
-export const HAS_CLASS_PHOTOS = Object.keys(CLASS_PHOTOS).length > 0;
 
 /** Bumped whenever a photo finishes loading, so the canvas panels that show it repaint */
 export const usePhotoVersion = create<{ v: number }>(() => ({ v: 0 }));
@@ -28,20 +14,19 @@ export const usePhotoVersion = create<{ v: number }>(() => ({ v: 0 }));
 const images = new Map<string, HTMLImageElement>();
 
 function image(key: string): HTMLImageElement | null {
-  const url = CLASS_PHOTOS[key];
-  if (!url || typeof Image === 'undefined') return null;
+  if (!(key in PHOTO_SOURCES) || typeof Image === 'undefined') return null;
   let img = images.get(key);
   if (!img) {
     img = new Image();
     img.decoding = 'async';
     img.onload = () => usePhotoVersion.setState((s) => ({ v: s.v + 1 }));
-    img.src = url;
+    img.src = photoUrl(key);
     images.set(key, img);
   }
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
 
-/** Starts loading the photos of these keys ahead of time (no-op outside the class build) */
+/** Starts loading the photos of these keys ahead of time */
 export function preloadPhotos(keys: readonly string[]): void {
   for (const k of keys) image(k);
 }
@@ -56,6 +41,3 @@ export function drawPhoto(key: string | undefined, g: G, x: number, y: number, w
   g.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
   return true;
 }
-
-// class build: fetch every photo up front, so a pair card never flips from drawing to photo
-if (HAS_CLASS_PHOTOS) preloadPhotos(Object.keys(CLASS_PHOTOS));

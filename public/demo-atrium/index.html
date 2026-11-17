@@ -211,7 +211,7 @@ function propertySteps() {
   ];
   if (j && j.k === 'in') st.push({ id: 'scope', sec: 'مشخصات ملک', t: 'کدام فضا؟', type: 'choice', o: [O('کل واحد'), O('پذیرایی و نشیمن'), O('آشپزخانه'), O('اتاق خواب'), O('سرویس و حمام')] });
   st.push(fac ? { id: 'area', sec: 'مشخصات ملک', t: 'ساختمان چند طبقه است؟', type: 'number', ph: 'تعداد طبقات، مثلاً ۴', min: 1, max: 40 }
-              : { id: 'area', sec: 'مشخصات ملک', t: A.ptype === 0 ? 'متراژ زمین چقدر است؟' : 'متراژ مفید چقدر است؟', type: 'number', ph: 'متر مربع، مثلاً ۱۲۰', min: 10, max: 5000 });
+              : { id: 'area', sec: 'مشخصات ملک', t: j && j.k === 'full' ? 'زیربنای کل ساختمان (همه‌ی طبقات) چقدر است؟' : A.ptype === 0 ? 'متراژ زمین چقدر است؟' : 'متراژ مفید چقدر است؟', type: 'number', ph: 'متر مربع، مثلاً ۱۲۰', min: 10, max: 5000 });
   st.push({ id: 'city', sec: 'مشخصات ملک', t: 'ملک کجاست؟', type: 'choice', o: [O('تهران'), O('شهرستان')] });
   st.push(A.city === 1 ? { id: 'region', sec: 'مشخصات ملک', t: 'استان و شهر', type: 'text', ph: 'مثلاً: البرز، کرج' }
                        : { id: 'region', sec: 'مشخصات ملک', t: 'کدام منطقه تهران؟', type: 'number', ph: 'شماره منطقه، ۱ تا ۲۲', min: 1, max: 22 });
@@ -272,19 +272,29 @@ function persona() {
 }
 
 // sample rates (toman) — shown with the "demo rates" label, as the PRD requires
-const RATES = { in: [[0.5e6, 0.8e6], [1e6, 1.8e6], [2.5e6, 4.5e6]], inReno: [[20e6, 30e6], [35e6, 50e6], [60e6, 90e6]], fa: [[25e6, 40e6], [50e6, 80e6], [100e6, 180e6]], faReno: [[300e6, 450e6], [500e6, 800e6], [900e6, 1500e6]], full: [[0.3e6, 0.5e6], [0.6e6, 1e6], [1.5e6, 3e6]] };
+// Aban 1405: renovation and construction from the Tehran market; a full building = construction + design fee
+const RATES = { in: [[0.5e6, 0.8e6], [1e6, 1.8e6], [2.5e6, 4.5e6]], inReno: [[8e6, 10e6], [10e6, 14e6], [14e6, 20e6]], fa: [[25e6, 40e6], [50e6, 80e6], [100e6, 180e6]], faReno: [[600e6, 900e6], [1000e6, 1600e6], [1800e6, 3000e6]], full: [[0.3e6, 0.5e6], [0.6e6, 1e6], [1.5e6, 3e6]], build: [[50e6, 60e6], [60e6, 80e6], [80e6, 100e6]] };
+// the total as the client reads it: billions from 1,000 million, millions below
+const amt = v => v >= 1e9 ? [FA(Math.round(v / 1e8) / 10), 'میلیارد'] : [money(v / 1e6), 'میلیون'];
+function total(lo, hi) {
+  const a = amt(lo), b = amt(hi);
+  if (a[0] === b[0] && a[1] === b[1]) return b[0] + ' ' + b[1] + ' تومان';
+  return a[1] === b[1] ? a[0] + ' تا ' + b[0] + ' ' + b[1] + ' تومان' : a[0] + ' ' + a[1] + ' تا ' + b[0] + ' ' + b[1] + ' تومان';
+}
 function estimate() {
   const j = JOB[A.job], q = +A.area || 0;
   const r = j.k === 'in' ? (j.reno ? RATES.inReno : RATES.in) : j.k === 'fa' ? (j.reno ? RATES.faReno : RATES.fa) : RATES.full;
   const reg = A.city === 1 ? 0.85 : (+A.region <= 3 ? 1.3 : +A.region <= 6 ? 1.15 : 1.0);
-  // studio minimum: 50M toman (× floors for facade work), after the zone coefficient, both ends
-  const minF = 50e6 * (j.k === 'fa' ? q : 1);
-  const [lo, hi] = r[tier].map(v => Math.max(v * q * reg, minF));
+  // minimum totals, after the zone coefficient, both ends: design 50M (× floors for facade design),
+  // renovation 400M, full building 5 billion
+  const minF = j.reno ? 400e6 : j.k === 'full' ? 5000e6 : 50e6 * (j.k === 'fa' ? q : 1);
+  const [lo, hi] = r[tier].map((v, i) => Math.max((v + (j.k === 'full' ? RATES.build[tier][i] : 0)) * q * reg, minF));
+  const inc = j.k === 'full' ? 'شامل طراحی و اجرا' : j.reno ? 'شامل اجرا' : 'شامل طراحی';
   let wk;
   if (j.k === 'fa') wk = j.reno ? (q <= 3 ? [8, 12] : q <= 6 ? [12, 18] : [16, 26]) : q <= 3 ? [4, 7] : q <= 6 ? [7, 11] : [10, 16];
   else if (j.k === 'full') wk = q <= 300 ? [8, 14] : q <= 800 ? [12, 20] : [16, 28];
   else wk = j.reno ? (q <= 60 ? [8, 12] : q <= 120 ? [12, 18] : q <= 250 ? [16, 26] : [24, 36]) : q <= 60 ? [3, 5] : q <= 120 ? [6, 10] : q <= 250 ? [10, 16] : [16, 24];
-  return { lo, hi, wk, unit: j.k === 'fa' ? 'طبقه' : 'متر مربع', reg };
+  return { lo, hi, wk, inc, unit: j.k === 'fa' ? 'طبقه' : 'متر مربع', reg };
 }
 
 // ---------------------------------------------------------------- stations
@@ -427,10 +437,11 @@ function buildEstimate() {
     T(g, 'برآورد تقریبی', W / 2, H * 0.14, 56, '#fff', 1);
     fit(g, j.l + '  •  ' + FA(A.area) + ' ' + e.unit + '  •  سطح ' + ['اقتصادی', 'استاندارد', 'لوکس'][tier], W / 2, H * 0.26, 30, '#EFE7DC', 0, W - 80);
     g.fillStyle = 'rgba(255,255,255,0.08)'; rr(g, W * 0.1, H * 0.33, W * 0.8, H * 0.2, 22); g.fill();
-    fit(g, money(e.lo / 1e6) + ' تا ' + money(e.hi / 1e6) + ' میلیون تومان', W / 2, H * 0.46, 44, ACC, 1, W * 0.76);
-    T(g, 'زمان تقریبی: ' + FA(e.wk[0]) + ' تا ' + FA(e.wk[1]) + ' هفته', W / 2, H * 0.64, 34, '#fff');
-    T(g, 'برآورد تقریبی است و قیمت نهایی پس از بازدید مشخص می‌شود', W / 2, H * 0.76, 22, '#D8CFC2');
-    T(g, 'نسخه نمایشی: نرخ‌ها نمونه‌اند', W / 2, H * 0.86, 24, ACC, 1);
+    T(g, 'قیمت کل پروژه', W / 2, H * 0.37, 22, '#D8CFC2');
+    fit(g, total(e.lo, e.hi), W / 2, H * 0.47, 50, ACC, 1, W * 0.76);
+    T(g, e.inc + '  ·  نسخه نمایشی: نرخ‌ها نمونه‌اند', W / 2, H * 0.58, 22, ACC);
+    T(g, 'زمان تقریبی: ' + FA(e.wk[0]) + ' تا ' + FA(e.wk[1]) + ' هفته', W / 2, H * 0.68, 32, '#fff');
+    T(g, 'برآورد تقریبی است و قیمت نهایی پس از بازدید مشخص می‌شود', W / 2, H * 0.79, 22, '#D8CFC2');
   }), SY(5), 4.3, 1.75));
   ['اقتصادی', 'استاندارد', 'لوکس'].forEach((t, i) => {
     addTo(3, place(panel(0.9, 0.38, (g, W, H, hot) => pill(g, t + (i === PR.tier ? ' ★' : ''), W / 2, H / 2 + 4, W * 0.84, i === tier)), SY(5), 4.28, 0.5, -(i - 1) * 0.95), () => { tier = i; buildEstimate(); });
@@ -443,7 +454,7 @@ function buildEstimate() {
 function briefHtml() {
   const lab = id => { const st = steps.find(s => s.id === id); if (!st || A[id] == null || A[id] === '') return null; if (!st.o) return FA(A[id]); return [].concat(A[id]).map(i => st.o[i].l).join('، '); };
   const e = estimate();
-  return [['نوع کار', lab('job')], ['نوع ملک', lab('ptype')], ['فضا', lab('scope')], [JOB[A.job].k === 'fa' ? 'طبقات' : 'متراژ', lab('area')], ['موقعیت', (A.city === 1 ? '' : 'تهران، منطقه ') + lab('region')], ['وضعیت', lab('cond')], ['زمان شروع', lab('start')], ['شخصیت فضا', PR.n], ['نیاز اصلی', PR.need], ['برآورد', money(e.lo / 1e6) + ' تا ' + money(e.hi / 1e6) + ' میلیون تومان']]
+  return [['نوع کار', lab('job')], ['نوع ملک', lab('ptype')], ['فضا', lab('scope')], [JOB[A.job].k === 'fa' ? 'طبقات' : 'متراژ', lab('area')], ['موقعیت', (A.city === 1 ? '' : 'تهران، منطقه ') + lab('region')], ['وضعیت', lab('cond')], ['زمان شروع', lab('start')], ['شخصیت فضا', PR.n], ['نیاز اصلی', PR.need], ['برآورد', total(e.lo, e.hi) + ' (' + e.inc + ')']]
     .filter(([, v]) => v).map(([k, v]) => '<b>' + k + ':</b> ' + String(v).replace(/</g, '&lt;')).join('<br>');
 }
 function openForm() {

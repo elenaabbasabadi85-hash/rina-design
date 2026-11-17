@@ -4,8 +4,8 @@ import type { QualityTier } from '../config/personas';
 import type { WorkType } from '../config/questions';
 import { RATE_LIMITS, rateStore, useRateTable, validZone, ZONE_LIMITS } from '../config/rateStore';
 import { SAMPLE_RATE_TABLE } from '../config/rates';
-import { estimate, MIN_FEE, type RateTable, type ZoneGroup } from '../estimate/engine';
-import { millionRange } from '../estimate/format';
+import { estimate, MIN_PER_FLOOR, MIN_TOTAL, type RateKey, type RateTable, type ZoneGroup } from '../estimate/engine';
+import { amount, totalRange } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import { parseLocalizedNumber } from '../lib/digits';
 import { btnGhost, btnPrimary, card, input } from './ui';
@@ -16,12 +16,15 @@ import { btnGhost, btnPrimary, card, input } from './ui';
  */
 
 const WORKS: WorkType[] = ['interior_design', 'interior_renovation', 'facade_design', 'facade_renovation', 'full_building'];
+/** Editor cards: every work type, plus the construction cost a full building adds to its design fee */
+const ROWS: RateKey[] = [...WORKS, 'construction'];
+const rowTitle = (k: RateKey, t: (key: string) => string) => (k === 'construction' ? t('admin.rates.construction') : t(`questions.A1.options.${k}`));
 const TIERS: QualityTier[] = ['economy', 'standard', 'luxury'];
 const ZONES = Object.keys(SAMPLE_RATE_TABLE.zones) as ZoneGroup[];
 /** The example table under the editor: a typical case per work type, standard tier, Tehran 9–15 */
 const EXAMPLE_QTY: Record<WorkType, number> = { interior_design: 120, interior_renovation: 120, facade_design: 4, facade_renovation: 4, full_building: 400 };
 
-const key = (w: WorkType, tier: QualityTier) => `${w}/${tier}`;
+const key = (w: RateKey, tier: QualityTier) => `${w}/${tier}`;
 const fa = (v: number) => formatNumber(v, 'fa');
 const millions = (toman: number) => fa(toman / 1e6);
 
@@ -121,14 +124,18 @@ export function RatesView({ notice, onToast }: { notice: string; onToast: (msg: 
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {WORKS.map((w) => {
+        {ROWS.map((w) => {
           const unit = SAMPLE_RATE_TABLE.rates.find((r) => r.workType === w)!.unit;
           return (
             <section key={w} className={`${card} p-4`} aria-labelledby={`work-${w}`}>
               <h3 id={`work-${w}`} className="font-bold">
-                {t(`questions.A1.options.${w}`)}
+                {rowTitle(w, t)}
               </h3>
-              <p className="mb-3 text-xs text-ink-muted">{t(`admin.rates.unit.${unit}`)}</p>
+              <p className="mb-3 text-xs text-ink-muted">
+                {t(`admin.rates.unit.${unit}`)}
+                {w === 'full_building' && ` · ${t('admin.rates.designFee')}`}
+                {w === 'construction' && ` · ${t('admin.rates.constructionHint')}`}
+              </p>
               <div className="grid grid-cols-[72px_1fr_1fr] items-start gap-x-2 gap-y-2 text-sm">
                 <span />
                 <span className="text-center text-xs text-ink-muted">{t('admin.rates.min')}</span>
@@ -137,7 +144,7 @@ export function RatesView({ notice, onToast }: { notice: string; onToast: (msg: 
                   const k = key(w, tier);
                   const s = SAMPLE_RATE_TABLE.rates.find((r) => r.workType === w && r.tier === tier)!;
                   const tierLabel = t(`estimate.tiers.${tier}`);
-                  const work = t(`questions.A1.options.${w}`);
+                  const work = rowTitle(w, t);
                   const set = (part: 'min' | 'max') => (v: string) => setDraft((d) => ({ ...d, rates: { ...d.rates, [k]: { ...d.rates[k]!, [part]: v } } }));
                   return (
                     <div key={tier} className="contents">
@@ -191,7 +198,7 @@ export function RatesView({ notice, onToast }: { notice: string; onToast: (msg: 
                     })}
                   </td>
                   <td className="py-2 text-end font-bold whitespace-nowrap text-accent" data-testid={`example-${w}`}>
-                    {r?.status === 'ok' ? millionRange(r, t, fa) : '—'}
+                    {r?.status === 'ok' ? totalRange(r, t, fa) : '—'}
                     {r?.status === 'ok' && r.minimumApplied && <span className="ms-1 text-ink-muted">*</span>}
                   </td>
                 </tr>
@@ -199,7 +206,18 @@ export function RatesView({ notice, onToast }: { notice: string; onToast: (msg: 
             })}
           </tbody>
         </table>
-        <p className="mt-3 text-[13px] text-ink-muted">{t('admin.rates.minimumRule', { amount: fa(MIN_FEE / 1e6) })}</p>
+        <p className="mt-3 text-[13px] text-ink-muted">{t('admin.rates.minimumRule')}</p>
+        <ul className="mt-1 list-inside list-disc text-[13px] text-ink-muted">
+          {WORKS.map((w) => {
+            const a = amount(MIN_TOTAL[w], fa);
+            return (
+              <li key={w}>
+                {t(`questions.A1.options.${w}`)}: {a.v} {t(`estimate.money.${a.unit}`)} {t('estimate.money.toman')}
+                {MIN_PER_FLOOR.has(w) && ` ${t('admin.rates.perFloor')}`}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       {/* In the page flow, after the last card, so it never hides a row; it floats at the bottom of the
