@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { music } from '../../experience/audio';
 import { flowStore, useFlow } from '../../experience/flow';
 import { useUi } from '../../experience/uiStore';
-import { C, pill, text } from '../ui3d/canvas2d';
+import { fitText, font, goldLine, pill, text, trackedLabel, UI, warmTextGradient } from '../ui3d/canvas2d';
 import { GlassPanel } from '../ui3d/GlassPanel';
 import { PANEL_RADIUS } from '../ui3d/place';
 
@@ -26,14 +26,19 @@ export function WelcomeStation() {
       <GlassPanel
         label="welcome"
         w={3.1}
-        h={1.4}
-        at={{ angle: A, radius: PANEL_RADIUS + 0.1, y: 1.3 }}
+        h={1.62}
+        at={{ angle: A, radius: PANEL_RADIUS + 0.1, y: 1.36 }}
         deps={[t]}
         draw={(g, W, H) => {
-          text(g, t('experience.welcome.title'), W / 2, H * 0.3, 88, C.white, true);
-          text(g, t('experience.welcome.line1'), W / 2, H * 0.48, 40, '#EFE7DC');
-          text(g, t('experience.welcome.line2'), W / 2, H * 0.61, 36, '#EFE7DC');
-          text(g, t('experience.welcome.ask'), W / 2, H * 0.8, 38, C.accent, true);
+          // small brand label and a thin gold line, then the greeting; the closing question in orange-gold
+          trackedLabel(g, 'RINA DESIGN', W / 2, H * 0.165, 21, UI.bronze);
+          goldLine(g, W / 2 - 92, W / 2 + 92, H * 0.215);
+          text(g, t('experience.welcome.title'), W / 2, H * 0.4, 84, UI.ink, true);
+          fitText(g, t('experience.welcome.line1'), W / 2, H * 0.54, 38, UI.inkSoft, false, W - 130);
+          fitText(g, t('experience.welcome.line2'), W / 2, H * 0.65, 34, UI.inkSoft, false, W - 130);
+          const ask = t('experience.welcome.ask');
+          font(g, 38, true);
+          text(g, ask, W / 2, H * 0.825, 38, warmTextGradient(g, W / 2, g.measureText(ask).width), true);
         }}
       />
       <GlassPanel

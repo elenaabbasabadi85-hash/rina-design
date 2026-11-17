@@ -19,7 +19,7 @@ import { formatNumber } from '../../i18n/format';
 import { PAIR_ART, drawArt } from '../ui3d/art';
 import { usePhotoVersion } from '../ui3d/photos';
 import { drawBoard, drawMaterial, preloadMaterials, useMaterialVersion } from '../ui3d/materials';
-import { C, canvasDirection, checkMark, choiceCard, font, fitText, glass, paragraph, paragraphStart, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
+import { canvasDirection, checkMark, choiceCard, font, fitText, glass, onGradient, paragraph, paragraphStart, peachGradient, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
 import { GlassPanel, type Region } from '../ui3d/GlassPanel';
 import { cardGrid, PANEL_RADIUS, rowOffsets } from '../ui3d/place';
 
@@ -102,8 +102,8 @@ export function QuestionStation() {
         at={{ angle: A, radius: R, y: 1.6 }}
         deps={[done, t]}
         draw={(g, W, H) => {
-          text(g, t('experience.nav.questions'), W / 2, H * 0.42, 44, C.white, true);
-          text(g, done ? t('experience.questions.done') : t('experience.questions.idle'), W / 2, H * 0.74, 28, C.accent);
+          text(g, t('experience.nav.questions'), W / 2, H * 0.42, 44, UI.ink, true);
+          fitText(g, done ? t('experience.questions.done') : t('experience.questions.idle'), W / 2, H * 0.74, 28, UI.bronzeDeep, 500, W - 80);
         }}
       />
     );
@@ -142,9 +142,9 @@ function Header({ q, answers, step, total }: { q: Question; answers: Answers; st
       at={{ angle: A, radius: R, y: 2.6 }}
       deps={[title, hint, line1]}
       draw={(g, W, H) => {
-        text(g, line1, W / 2, H * 0.3, 28, C.accent, true);
-        fitText(g, title, W / 2, H * (hint ? 0.6 : 0.68), 42, C.white, true, W - 90);
-        if (hint) fitText(g, hint, W / 2, H * 0.84, 24, C.muted, false, W - 90);
+        fitText(g, line1, W / 2, H * 0.3, 27, UI.bronzeDeep, true, W - 90);
+        fitText(g, title, W / 2, H * (hint ? 0.6 : 0.68), 42, UI.ink, true, W - 90);
+        if (hint) fitText(g, hint, W / 2, H * 0.84, 24, UI.inkMuted, false, W - 90);
       }}
     />
   );
@@ -164,10 +164,22 @@ function ProgressDots({ step, total, low = false }: { step: number; total: numbe
       draw={(g, W, H) => {
         for (let i = 0; i < total; i++) {
           const x = W * 0.04 + (i * (W * 0.92)) / Math.max(1, total - 1);
+          const cx = rtl ? W - x : x;
+          const here = i === step - 1;
+          // done = gold-bronze · now = glowing orange-gold · ahead = white bead with a bronze rim
+          g.save();
           g.beginPath();
-          g.arc(rtl ? W - x : x, H / 2, i === step - 1 ? 10 : 6, 0, Math.PI * 2);
-          g.fillStyle = i < step - 1 ? C.accent : i === step - 1 ? C.white : 'rgba(255,255,255,0.3)';
+          g.arc(cx, H / 2, here ? 10 : 6, 0, Math.PI * 2);
+          if (here) {
+            g.shadowColor = 'rgba(255,150,70,0.9)';
+            g.shadowBlur = 12;
+            g.fillStyle = peachGradient(g, cx - 10, H / 2 - 10, 20, 20);
+          } else g.fillStyle = i < step - 1 ? UI.bronze : 'rgba(255,255,255,0.9)';
           g.fill();
+          g.restore();
+          g.lineWidth = here ? 2 : 1.5;
+          g.strokeStyle = here ? '#FFFFFF' : i < step - 1 ? 'rgba(255,255,255,0.7)' : UI.bronze;
+          g.stroke();
         }
       }}
     />
@@ -296,17 +308,22 @@ function drawPictureCard(g: G, W: number, H: number, art: string, photoKey: stri
   const pad = 40;
   const ih = H * 0.66;
   g.save();
-  roundRect(g, pad, pad, W - 2 * pad, ih, 18);
+  roundRect(g, pad, pad, W - 2 * pad, ih, 26);
   g.clip();
   drawArt(art, g, pad, pad, W - 2 * pad, ih, photoKey);
   g.restore();
+  // white frame around the picture
+  roundRect(g, pad, pad, W - 2 * pad, ih, 26);
+  g.lineWidth = 4;
+  g.strokeStyle = 'rgba(255,255,255,0.95)';
+  g.stroke();
   // "sample image" tag
   g.fillStyle = 'rgba(20,16,12,0.65)';
   roundRect(g, pad + 10, pad + 10, 150, 36, 18);
   g.fill();
-  fitText(g, sample, pad + 85, pad + 35, 20, C.ivory, false, 140);
+  fitText(g, sample, pad + 85, pad + 35, 20, UI.ivory, false, 140);
   if (sel) checkMark(g, W - pad - 26, pad + 28, 17, true);
-  fitText(g, label, W / 2, H * 0.855, 32, hot || sel ? UI.champagne : UI.ivory, 500, W - 60);
+  fitText(g, label, W / 2, H * 0.855, 32, hot || sel ? UI.accentText : UI.ink, sel ? 700 : 500, W - 60);
 }
 
 /** Layout of the material-palette question (metres). Landscape: one row of 6; portrait: 3 × 2. */
@@ -396,13 +413,13 @@ function drawPaletteCard(g: G, W: number, H: number, p: PaletteId, num: string, 
   const xs = rtl ? W - pad - inset : pad + inset;
   const xe = rtl ? pad + inset : W - pad - inset;
   const numY = pad + 40;
-  textStart(g, num, xs, numY, 22, UI.ivoryMuted, 400);
+  textStart(g, num, xs, numY, 22, sel ? UI.accentText : UI.bronze, 500);
   if (sel) checkMark(g, xe + (rtl ? 12 : -12), numY - 7, 12, true);
   g.beginPath();
   g.moveTo(xs, numY + 16);
   g.lineTo(xe, numY + 16);
   g.lineWidth = 1.5;
-  g.strokeStyle = 'rgba(255,240,222,0.16)';
+  g.strokeStyle = sel ? 'rgba(232,140,66,0.55)' : UI.hair;
   g.stroke();
   const bx = pad + inset;
   const bw = inner - 2 * inset;
@@ -410,7 +427,7 @@ function drawPaletteCard(g: G, W: number, H: number, p: PaletteId, num: string, 
   const nameH = 2 * 22 * 1.28 + 18;
   const bh = Math.min(bw, H - pad - by - nameH - 10);
   drawBoard(g, p, bx, by, bw, bh, 6, 10);
-  paragraphStart(g, label, xs, H - pad - 22, 22, hot || sel ? UI.champagne : UI.ivory, 500, bw, 2);
+  paragraphStart(g, label, xs, H - pad - 22, 22, hot || sel ? UI.accentText : UI.ink, sel ? 700 : 500, bw, 2);
 }
 
 /** The focused palette's four materials, large, each with its material and colour name. */
@@ -446,10 +463,10 @@ function MaterialBoard({
         const inset = 34;
         const xs = rtl ? W - pad - inset : pad + inset;
         if (!palette) {
-          paragraph(g, t('questions.C8.hint'), W / 2, H / 2, 28, UI.ivoryMuted, 400, W - 2 * (pad + inset), 2);
+          paragraph(g, t('questions.C8.hint'), W / 2, H / 2, 28, UI.inkMuted, 400, W - 2 * (pad + inset), 2);
           return;
         }
-        textStart(g, `${t('experience.palette.boardTitle')}  ·  ${t(`palettes.${palette}`)}`, xs, pad + 34, 21, UI.champagne, 500, W - 2 * (pad + inset));
+        textStart(g, `${t('experience.palette.boardTitle')}  ·  ${t(`palettes.${palette}`)}`, xs, pad + 34, 21, UI.bronzeDeep, 700, W - 2 * (pad + inset));
         const items = PALETTE_MATERIALS[palette];
         const cols = twoRows ? 2 : 4;
         const rows = twoRows ? 2 : 1;
@@ -481,16 +498,16 @@ function MaterialBoard({
             const chipX = rtl ? cx0 + cellW - chip : cx0;
             drawMaterial(g, m, chipX, cy0, chip, chip, 12);
             const tx = rtl ? chipX - 16 : chipX + chip + 16;
-            textStart(g, t(`materials.${m.kind}`), tx, cy0 + chip / 2 - 4, nameSize, UI.ivory, 500, maxW);
-            textStart(g, t(`colours.${m.colour}`), tx, cy0 + chip / 2 + nameSize + 4, colourSize, UI.ivoryMuted, 400, maxW);
+            textStart(g, t(`materials.${m.kind}`), tx, cy0 + chip / 2 - 4, nameSize, UI.ink, 500, maxW);
+            textStart(g, t(`colours.${m.colour}`), tx, cy0 + chip / 2 + nameSize + 4, colourSize, UI.inkMuted, 400, maxW);
           } else {
             const chipW = cellW - gutter;
             const chipH = cellH - nameSize - colourSize - 26;
             const chipX = rtl ? cx0 + gutter : cx0;
             drawMaterial(g, m, chipX, cy0, chipW, chipH, 12);
             const tx = rtl ? chipX + chipW : chipX;
-            textStart(g, t(`materials.${m.kind}`), tx, cy0 + chipH + nameSize + 6, nameSize, UI.ivory, 500, maxW);
-            textStart(g, t(`colours.${m.colour}`), tx, cy0 + chipH + nameSize + colourSize + 12, colourSize, UI.ivoryMuted, 400, maxW);
+            textStart(g, t(`materials.${m.kind}`), tx, cy0 + chipH + nameSize + 6, nameSize, UI.ink, 500, maxW);
+            textStart(g, t(`colours.${m.colour}`), tx, cy0 + chipH + nameSize + colourSize + 12, colourSize, UI.inkMuted, 400, maxW);
           }
         });
       }}
@@ -550,9 +567,9 @@ function Counters({ q, answers }: { q: CountersQuestion; answers: Answers }) {
           q.counters.forEach((c, i) => {
             const cy = Hp * 0.14 + i * rowH;
             const n = v.counts[c] ?? 0;
-            textStart(g, t(`questions.${q.id}.counters.${c}`), rtl ? Wp - 70 : 70, cy + 12, 32, C.white, true, Wp * 0.5);
+            textStart(g, t(`questions.${q.id}.counters.${c}`), rtl ? Wp - 70 : 70, cy + 12, 32, UI.ink, true, Wp * 0.5);
             roundButton(g, xMinus, cy, btnR, '−', n > 0, s.hotRegion === `-:${c}`);
-            text(g, formatNumber(n, lang), (xMinus + xPlus) / 2, cy + 13, 36, n > 0 ? C.accent : C.dim, true);
+            text(g, formatNumber(n, lang), (xMinus + xPlus) / 2, cy + 13, 36, n > 0 ? UI.accentText : UI.inkDim, true);
             roundButton(g, xPlus, cy, btnR, '+', n < q.maxEach, s.hotRegion === `+:${c}`);
           });
           q.toggles.forEach((tg, i) => {
@@ -560,7 +577,7 @@ function Counters({ q, answers }: { q: CountersQuestion; answers: Answers }) {
             const on = !!v.toggles[tg];
             pill(g, `${on ? '✓ ' : ''}${t(`questions.${q.id}.toggles.${tg}`)}`, cx, Hp * 0.8, Wp * 0.4, on || s.hotRegion === `t:${tg}`, 60, 26);
           });
-          if (total === 0) text(g, t('experience.counters.atLeastOne'), Wp / 2, Hp * 0.95, 22, C.accentSoft);
+          if (total === 0) text(g, t('experience.counters.atLeastOne'), Wp / 2, Hp * 0.95, 22, UI.bronzeDeep, 500);
         }}
       />
       <ContinuePill
@@ -619,24 +636,24 @@ function Points({ q, answers }: { q: PointsQuestion; answers: Answers }) {
           q.items.forEach((it, i) => {
             const cy = Hp * 0.15 + i * rowH;
             const n = v[it] ?? 0;
-            textStart(g, t(`questions.${q.id}.items.${it}`), rtl ? Wp - 70 : 70, cy + 12, 30, C.white, true, Wp * 0.48);
+            textStart(g, t(`questions.${q.id}.items.${it}`), rtl ? Wp - 70 : 70, cy + 12, 30, UI.ink, true, Wp * 0.48);
             roundButton(g, xMinus, cy, 26, '−', n > 0, s.hotRegion === `-:${it}`);
             // bar of points
             const bx = Math.min(xMinus, xPlus) + 40;
             const bw = Math.abs(xPlus - xMinus) - 80;
-            g.fillStyle = 'rgba(255,255,255,0.1)';
+            g.fillStyle = 'rgba(42,36,30,0.1)';
             roundRect(g, bx, cy - 10, bw, 20, 10);
             g.fill();
             if (n > 0) {
-              g.fillStyle = C.accent;
+              g.fillStyle = peachGradient(g, bx, cy - 10, bw, 20);
               const fw = (bw * n) / q.total;
               roundRect(g, rtl ? bx + bw - fw : bx, cy - 10, fw, 20, 10);
               g.fill();
             }
-            text(g, formatNumber(n, lang), (xMinus + xPlus) / 2, cy - 18, 26, C.white, true);
+            text(g, formatNumber(n, lang), (xMinus + xPlus) / 2, cy - 18, 26, UI.ink, true);
             roundButton(g, xPlus, cy, 26, '+', left > 0, s.hotRegion === `+:${it}`);
           });
-          text(g, t('flow.pointsLeft', { left: formatNumber(left, lang) }), Wp / 2, Hp * 0.9, 30, left === 0 ? C.accent : C.accentSoft, true);
+          text(g, t('flow.pointsLeft', { left: formatNumber(left, lang) }), Wp / 2, Hp * 0.9, 30, left === 0 ? UI.accentText : UI.bronzeDeep, true);
         }}
       />
       <ContinuePill
@@ -731,16 +748,18 @@ function Location({ answers }: { answers: Answers }) {
         onRegionClick={(id) => choose({ kind: 'tehran', district: Number(id) })}
         deps={[selected, lang, t]}
         draw={(g, Wp, Hp, s) => {
-          text(g, t('experience.location.district'), Wp / 2, Hp * 0.22, 32, C.white, true);
+          text(g, t('experience.location.district'), Wp / 2, Hp * 0.22, 32, UI.ink, true);
           regions.forEach((r) => {
             const on = r.id === selected || r.id === s.hotRegion;
-            roundRect(g, r.x, r.y, r.w, r.h, 16);
-            g.fillStyle = on ? C.accent : 'rgba(255,255,255,0.07)';
+            roundRect(g, r.x, r.y, r.w, r.h, 20);
+            g.fillStyle = on ? peachGradient(g, r.x, r.y, r.w, r.h) : 'rgba(255,255,255,0.7)';
             g.fill();
             g.lineWidth = 2;
-            g.strokeStyle = C.border;
+            g.strokeStyle = on ? 'rgba(255,255,255,0.9)' : UI.hair;
             g.stroke();
-            text(g, formatNumber(Number(r.id), lang), r.x + r.w / 2, r.y + r.h * 0.66, 30, on ? C.ink : C.white, true);
+            const num = formatNumber(Number(r.id), lang);
+            if (on) onGradient(g, () => text(g, num, r.x + r.w / 2, r.y + r.h * 0.66, 30, '#FFFFFF', true));
+            else text(g, num, r.x + r.w / 2, r.y + r.h * 0.66, 30, UI.ink, true);
           });
         }}
       />
@@ -775,10 +794,10 @@ function TypedValue({ q, answers }: { q: Question; answers: Answers }) {
       at={{ angle: A, radius: R, y: BODY_Y }}
       deps={[shown, hint]}
       draw={(g, W, H) => {
-        text(g, hint, W / 2, H * 0.3, 30, '#E5DCCF');
+        text(g, hint, W / 2, H * 0.3, 30, UI.inkMuted);
         const has = shown.trim().length > 0;
         const v = !has ? '…' : q.type === 'text' ? `«${shown}»` : shown;
-        paragraph(g, v, W / 2, H * 0.66, 52, has ? C.white : C.dim, true, W - 80, 2);
+        paragraph(g, v, W / 2, H * 0.66, 52, has ? UI.ink : UI.inkDim, true, W - 80, 2);
       }}
     />
   );

@@ -104,7 +104,7 @@ export default function Experience({ onExit, intent }: { onExit: () => void; int
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 bg-page text-white" style={{ touchAction: 'none' }}>
+    <div className="space fixed inset-0 z-50 bg-page" style={{ touchAction: 'none' }}>
       <Canvas
         flat
         dpr={[1, 1.25]}

@@ -406,3 +406,543 @@ html[lang='fa'] .hero-text {
     mask-image: linear-gradient(270deg, #000 85%, transparent);
   }
 }
+
+/* ===================================================================== 3D space: peach-gold liquid glass
+   Only inside the space (.space is the root of src/experience/Experience.tsx); the homepage above keeps
+   its dark glass. Light cream translucent surfaces, background blur, bright white edge, soft warm shadow.
+   Primary / active = orange → peach → light gold with white text; numbers and thin lines = gold-bronze. */
+.space {
+  --sp-ink: #2a241e;
+  --sp-ink-soft: rgba(42, 36, 30, 0.72);
+  --sp-orange: #ff7e33;
+  --sp-peach: #ffb676;
+  --sp-gold: #f3d29a;
+  --sp-bronze: #d9a55f;
+  --sp-bronze-deep: #a46f28;
+  --sp-alert: #b4441a;
+  --sp-grad: linear-gradient(100deg, #ff7e33 0%, #ff9a52 50%, #ffb676 82%, #f3d29a 100%);
+  /* +1 when the reading direction runs left to right, -1 for Persian */
+  --sx: 1;
+  color: var(--sp-ink);
+}
+[dir='rtl'] .space {
+  --sp-grad: linear-gradient(260deg, #ff7e33 0%, #ff9a52 50%, #ffb676 82%, #f3d29a 100%);
+  --sx: -1;
+}
+.space :focus-visible {
+  outline-color: var(--sp-orange);
+}
+
+.lq {
+  background: linear-gradient(180deg, rgba(255, 252, 246, 0.76) 0%, rgba(255, 243, 228, 0.62) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -10px 18px -12px rgba(255, 182, 118, 0.4),
+    0 16px 36px -16px rgba(214, 138, 72, 0.5),
+    0 2px 8px -3px rgba(150, 96, 48, 0.14);
+  backdrop-filter: blur(20px) saturate(1.35);
+  color: var(--sp-ink);
+}
+/* dialogs carry long text and form fields: the same glass, less see-through */
+.lq-dense {
+  background: linear-gradient(180deg, rgba(255, 252, 247, 0.97) 0%, rgba(255, 246, 234, 0.95) 100%);
+}
+
+.lq-btn {
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 8px 18px -10px rgba(214, 138, 72, 0.55);
+  color: var(--sp-ink);
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+.lq-btn:hover {
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 10px 20px -10px rgba(232, 140, 66, 0.6);
+}
+
+.lq-primary {
+  background: var(--sp-grad);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(140, 56, 0, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 10px 22px -10px rgba(255, 126, 51, 0.75);
+  transition:
+    filter 0.3s ease,
+    transform 0.3s ease;
+}
+.lq-primary:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.lq-field {
+  width: 100%;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(217, 165, 95, 0.5);
+  background: rgba(255, 255, 255, 0.7);
+  padding: 0.6rem 1rem;
+  color: var(--sp-ink);
+  outline: none;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.lq-field:focus {
+  border-color: var(--sp-orange);
+  box-shadow: 0 0 0 3px rgba(255, 126, 51, 0.18);
+}
+
+/* ---- bottom stage menu: one glass capsule, a small number on every stage */
+.stage-bar {
+  bottom: 1rem;
+  scroll-behavior: smooth;
+}
+.stage-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  padding-inline: 0.8rem 1rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  color: var(--sp-ink);
+  transition:
+    background-color 0.35s ease,
+    color 0.35s ease,
+    box-shadow 0.35s ease,
+    opacity 0.35s ease;
+}
+.stage-item:hover {
+  background: rgba(255, 255, 255, 0.62);
+}
+.stage-num {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-bronze);
+}
+.stage-item.is-locked {
+  opacity: 0.5;
+}
+.stage-item.is-on {
+  background: var(--sp-grad);
+  border-color: rgba(255, 255, 255, 0.75);
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(140, 56, 0, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 8px 18px -8px rgba(255, 126, 51, 0.7);
+}
+.stage-item.is-on .stage-num {
+  color: rgba(255, 255, 255, 0.95);
+}
+/* glowing gold dot of the active stage */
+.stage-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #ffedc4;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.9),
+    0 0 10px 3px rgba(255, 220, 150, 0.95);
+  animation: dot-glow 2.8s ease-in-out infinite;
+}
+@keyframes dot-glow {
+  50% {
+    box-shadow:
+      0 0 0 1.5px rgba(255, 255, 255, 0.9),
+      0 0 14px 6px rgba(255, 220, 150, 0.6);
+  }
+}
+
+/* typed answers sit above the stage menu; on narrow screens also above the folder */
+.input-bar {
+  bottom: 5rem;
+}
+/* focus is shown on the whole capsule, not as a box inside it */
+.input-bar input:focus-visible {
+  outline: none;
+}
+.input-bar .lq:focus-within {
+  border-color: var(--sp-orange);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 3px rgba(255, 126, 51, 0.22),
+    0 16px 36px -16px rgba(214, 138, 72, 0.5);
+}
+@media (max-width: 1023px) {
+  .input-bar.over-folder {
+    bottom: calc(5rem + 74px);
+  }
+}
+
+/* ---- stage folder: a cream glass folder with a tab; the cards of a stage spring out of it and fan */
+.stage-folder {
+  position: fixed;
+  z-index: 10;
+  bottom: 5.25rem;
+  inset-inline-start: 1.25rem;
+  --fan-shift: 40px;
+  --card-w: 112px;
+  --card-h: 160px;
+  --fan-d: 90px;
+  --fan-lift: 22px;
+  --card-tuck: 1.7rem;
+}
+.stage-folder.is-compact {
+  bottom: 5rem;
+  inset-inline-start: 0.75rem;
+  /* the folder sits in the corner: the fan opens towards the middle of the screen */
+  --fan-shift: calc(50vw - 0.75rem - 88px);
+  --card-w: 98px;
+  --card-h: 140px;
+  --fan-d: 84px;
+  --fan-lift: 18px;
+  --card-tuck: 1.45rem;
+}
+.folder-shadow,
+.folder-edge {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.folder-shadow {
+  filter: blur(11px);
+  transform: translateY(9px);
+  fill: rgba(214, 138, 72, 0.42);
+}
+.folder-edge {
+  z-index: 3;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.95);
+  stroke-width: 1.5;
+}
+.folder-face {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  text-align: start;
+  cursor: pointer;
+  color: var(--sp-ink);
+  background:
+    radial-gradient(120% 90% at 100% 100%, rgba(255, 182, 118, 0.3) 0%, rgba(255, 182, 118, 0) 60%),
+    linear-gradient(180deg, rgba(255, 252, 246, 0.8) 0%, rgba(255, 241, 224, 0.66) 100%);
+  backdrop-filter: blur(18px) saturate(1.35);
+  transition: filter 0.3s ease;
+}
+[dir='rtl'] .folder-face {
+  background:
+    radial-gradient(120% 90% at 0% 100%, rgba(255, 182, 118, 0.3) 0%, rgba(255, 182, 118, 0) 60%),
+    linear-gradient(180deg, rgba(255, 252, 246, 0.8) 0%, rgba(255, 241, 224, 0.66) 100%);
+}
+.folder-face:hover {
+  filter: brightness(1.03);
+}
+.folder-face:focus-visible {
+  outline: none;
+}
+.folder-face:focus-visible ~ .folder-edge {
+  stroke: var(--sp-orange);
+  stroke-width: 2.5;
+}
+.folder-tab {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: var(--tab-h);
+  padding-inline-start: 1rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-bronze-deep);
+}
+.folder-tab i {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--sp-bronze);
+}
+.folder-body {
+  position: absolute;
+  inset: var(--tab-h) 0 0 0;
+  padding: 0.6rem 0.95rem 0.7rem;
+}
+.folder-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-list {
+  margin-top: 0.2rem;
+  padding-inline-end: 3rem;
+  font-size: 0.74rem;
+  line-height: 1.6;
+  /* the last row fades out, like a list that goes on */
+  mask-image: linear-gradient(180deg, #000 58%, rgba(0, 0, 0, 0.35) 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 58%, rgba(0, 0, 0, 0.35) 100%);
+}
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--sp-ink-soft);
+}
+.folder-row > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-row.is-current {
+  color: var(--sp-ink);
+  font-weight: 600;
+}
+.folder-row.is-locked {
+  opacity: 0.6;
+}
+.folder-mark {
+  display: inline-flex;
+  width: 0.8rem;
+  flex-shrink: 0;
+  justify-content: center;
+  color: var(--sp-bronze);
+}
+.folder-mark svg {
+  width: 0.72rem;
+  height: 0.72rem;
+}
+.folder-mark i {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--sp-orange);
+  box-shadow: 0 0 6px 1px rgba(255, 150, 70, 0.8);
+}
+.folder-count {
+  position: absolute;
+  bottom: 0.6rem;
+  inset-inline-start: 0.95rem;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-bronze-deep);
+}
+/* round peach-orange button on the folder */
+.folder-knob {
+  position: absolute;
+  bottom: 0.65rem;
+  inset-inline-end: 0.7rem;
+  display: flex;
+  width: 2.6rem;
+  height: 2.6rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(150deg, #ff7e33 0%, #ffb676 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 16px -6px rgba(255, 126, 51, 0.75);
+}
+.folder-knob svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.stage-folder.is-open .folder-knob svg {
+  transform: rotate(180deg);
+}
+.stage-folder.is-compact .folder-body {
+  padding: 0.3rem 0.8rem 0.4rem;
+}
+.stage-folder.is-compact .folder-name {
+  font-size: 0.8rem;
+  padding-inline-end: 2.5rem;
+}
+.stage-folder.is-compact .folder-list {
+  margin-top: 0;
+  padding-inline-end: 2.5rem;
+  font-size: 0.68rem;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+.stage-folder.is-compact .folder-knob {
+  bottom: 0.45rem;
+  inset-inline-end: 0.5rem;
+  width: 2.1rem;
+  height: 2.1rem;
+}
+.stage-folder.is-compact .folder-knob svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+/* the cards: tucked behind the folder face, then out and fanned (middle higher, sides turned a little) */
+.folder-cards {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--tab-h) + 8px);
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+.folder-card {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 4px solid #fff;
+  border-radius: 20px;
+  /* the bottom of a card stays tucked behind the folder: keep the title above that */
+  padding: 0.5rem 0.45rem var(--card-tuck);
+  background: linear-gradient(165deg, #ffc694 0%, #f8d9a8 58%, #fdebcf 100%);
+  color: var(--sp-ink);
+  box-shadow:
+    0 14px 26px -12px rgba(190, 110, 50, 0.6),
+    0 2px 6px -2px rgba(150, 96, 48, 0.2);
+  transform-origin: 50% 100%;
+  /* in the folder */
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 62%) scale(0.5);
+  transition:
+    transform 0.7s cubic-bezier(0.34, 1.28, 0.5, 1) var(--delay-in, 0ms),
+    opacity 0.34s ease var(--delay-in, 0ms),
+    box-shadow 0.3s ease,
+    filter 0.3s ease;
+}
+.stage-folder.is-out .folder-card {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(calc(-50% + (var(--o) * var(--fan-d) + var(--fan-shift)) * var(--sx)), calc(var(--up) * var(--fan-lift) * -1))
+    rotate(calc(var(--o) * var(--sx) * 8deg));
+  transition:
+    transform 0.74s cubic-bezier(0.34, 1.28, 0.5, 1) var(--delay-out, 0ms),
+    opacity 0.3s ease var(--delay-out, 0ms),
+    box-shadow 0.3s ease,
+    filter 0.3s ease;
+}
+.stage-folder.is-out .folder-card:not(:disabled):hover {
+  filter: brightness(1.04);
+  box-shadow:
+    0 20px 30px -12px rgba(232, 120, 40, 0.65),
+    0 2px 6px -2px rgba(150, 96, 48, 0.2);
+}
+.folder-card:disabled {
+  cursor: default;
+}
+.folder-card.is-current {
+  outline: 2px solid var(--sp-orange);
+  outline-offset: 1px;
+}
+.folder-card.is-locked {
+  background: linear-gradient(165deg, #f4dcc4 0%, #f3e3c8 58%, #f8eedd 100%);
+}
+.folder-card.is-locked .card-icon,
+.folder-card.is-locked .card-title {
+  opacity: 0.55;
+}
+.card-top {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(42, 36, 30, 0.6);
+}
+.card-badge {
+  display: flex;
+  width: 1.15rem;
+  height: 1.15rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--sp-bronze-deep);
+}
+.card-badge svg {
+  width: 0.7rem;
+  height: 0.7rem;
+}
+.folder-card.is-current .card-badge {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin: 0.3rem;
+  background: var(--sp-orange);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 8px 3px rgba(255, 150, 70, 0.75);
+}
+.card-icon {
+  display: flex;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.3rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #c9641c;
+  box-shadow: inset 0 1px 0 #fff;
+}
+.card-icon svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+.card-title {
+  display: -webkit-box;
+  margin-top: auto;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+html[lang='en'] .card-title {
+  line-height: 1.3;
+}
+.stage-folder.is-compact .card-icon {
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-top: 0.15rem;
+}
+.stage-folder.is-compact .card-icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.stage-folder.is-compact .card-title {
+  font-size: 0.66rem;
+}

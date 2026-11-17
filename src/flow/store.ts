@@ -94,7 +94,7 @@ export function currentQuestion(s: Pick<FlowState, 'answers' | 'step' | 'stage'>
  * Until the client has answered the branching questions, count steps as for a typical
  * home interior job — otherwise the first screen would say "step 1 of 6".
  */
-const TYPICAL: Answers = { A1: 'interior_design', A2: 'apartment', A3: ['whole_unit'], A6: 'built' };
+export const TYPICAL: Answers = { A1: 'interior_design', A2: 'apartment', A3: ['whole_unit'], A6: 'built' };
 
 export function progress(s: Pick<FlowState, 'answers' | 'step'>): Progress | undefined {
   const qs = visibleQuestions(s.answers);
