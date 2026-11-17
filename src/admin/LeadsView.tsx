@@ -6,6 +6,8 @@ import { buildManagerEmail } from '../email/managerEmail';
 import { estimate, estimateInputFromAnswers, type EstimateResult } from '../estimate/engine';
 import i18n from '../i18n';
 import type { StoredLead } from '../lead/leadStore';
+import { workTypeOf } from '../config/questions';
+import { groupByContact } from './group';
 import { summarizeEstimate, summarizeLead, type LeadSummary } from '../lead/leadSummary';
 import { btnGhost, btnPrimary, card, sectionTitle } from './ui';
 
@@ -38,29 +40,40 @@ export function LeadsView({ leads, selected, onSelect }: { leads: StoredLead[]; 
           {t('admin.leads.count', { n: new Intl.NumberFormat('fa-IR').format(leads.length) })} · {t('admin.leads.newest')}
         </p>
         <ul className="flex flex-col gap-2">
-          {summaries.map(({ lead, sum }) => {
-            const on = lead.id === selected;
-            return (
-              <li key={lead.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(lead.id)}
-                  aria-current={on ? 'true' : undefined}
-                  className={`${card} w-full p-4 text-start transition-colors hover:border-accent/70 ${on ? 'border-accent! bg-[rgba(70,55,40,0.8)]!' : ''}`}
-                >
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate font-bold">{sum.contact.name}</span>
-                    <span className="shrink-0 text-xs text-ink-muted">{sum.when}</span>
-                  </span>
-                  <span className="mt-1 block text-[13px] text-ivory/80">
-                    {sum.work || '—'}
-                    {sum.brief ? ` · ${sum.brief.persona}` : ` · ${t('admin.leads.noBrief')}`}
-                  </span>
-                  <span className="mt-1 block text-[13px] font-bold text-accent">{sum.estimate?.range ?? t('admin.leads.noEstimate')}</span>
-                </button>
-              </li>
-            );
-          })}
+          {groupByContact(leads).map((g) => (
+            <li key={g.key} className={g.leads.length > 1 ? 'rounded-2xl border border-white/15 p-2' : ''} data-testid={g.leads.length > 1 ? 'lead-group' : undefined}>
+              {g.leads.length > 1 && (
+                <p className="mb-2 px-2 text-xs text-ink-muted">
+                  <strong className="text-ivory">{g.leads[0]!.contact.name}</strong> · {t('admin.leads.group', { n: new Intl.NumberFormat('fa-IR').format(g.leads.length) })}
+                </p>
+              )}
+              <ul className="flex flex-col gap-2">
+                {summaries.filter(({ lead }) => g.leads.includes(lead)).map(({ lead, sum }) => {
+                  const on = lead.id === selected;
+                  return (
+                    <li key={lead.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelect(lead.id)}
+                        aria-current={on ? 'true' : undefined}
+                        className={`${card} w-full p-4 text-start transition-colors hover:border-accent/70 ${on ? 'border-accent! bg-[rgba(70,55,40,0.8)]!' : ''}`}
+                      >
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="truncate font-bold">{sum.contact.name}</span>
+                          <span className="shrink-0 text-xs text-ink-muted">{sum.when}</span>
+                        </span>
+                        <span className="mt-1 block text-[13px] text-ivory/80">
+                          {sum.work || '—'}
+                          {sum.brief ? ` · ${sum.brief.persona}` : ` · ${t('admin.leads.noBrief')}`}
+                        </span>
+                        <span className="mt-1 block text-[13px] font-bold text-accent">{sum.estimate?.range ?? t('admin.leads.noEstimate')}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
         </ul>
       </section>
 
@@ -108,7 +121,7 @@ function LeadDetail({ lead, sum, onBack }: { lead: StoredLead; sum: LeadSummary;
   const saw = lead.estimate?.status === 'ok' ? lead.estimate : null;
   const nowOk = now?.status === 'ok' ? now : null;
   const changed = !!saw && !!nowOk && (saw.cost.min !== nowOk.cost.min || saw.cost.max !== nowOk.cost.max);
-  const nowSum = summarizeEstimate(now, tFa());
+  const nowSum = summarizeEstimate(now, tFa(), workTypeOf(lead.answers));
 
   const c = sum.contact;
   const b = sum.brief;
@@ -241,8 +254,10 @@ function LeadDetail({ lead, sum, onBack }: { lead: StoredLead; sum: LeadSummary;
         {est ? (
           <>
             <p className="text-xs text-ink-muted">{t('admin.leads.estimateSaw')}</p>
-            <p className={`${est.minimum ? 'mb-1' : 'mb-3'} text-2xl font-bold text-accent`}>{est.range}</p>
-            {est.minimum && <p className="mb-3 text-[13px] text-ink-muted">{est.minimum}</p>}
+            <p className="mb-1 text-2xl font-bold text-accent">{est.range}</p>
+            {est.includes && <p className="mb-1 text-[13px]">{est.includes}</p>}
+            {est.minimum && <p className="mb-1 text-[13px] text-ink-muted">{est.minimum}</p>}
+            <div className="mb-3" />
             <Rows
               rows={[
                 [t('email.fields.tier'), est.tier],

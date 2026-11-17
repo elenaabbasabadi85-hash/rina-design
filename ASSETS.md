@@ -137,3 +137,4 @@ npm run assets
 | `public/assets/materials/metal.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، Metal009: https://ambientcg.com/view?id=Metal009 | CC0 1.0 |
 | `public/assets/materials/terracotta.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، GlazedTerracotta001: https://ambientcg.com/view?id=GlazedTerracotta001 | CC0 1.0 |
 | `public/assets/materials/glazed_tile.webp` (بافت خاکستری جزئیات، با `npm run materials`) | ambientCG، GlazedTerracotta002: https://ambientcg.com/view?id=GlazedTerracotta002 | CC0 1.0 |
+| `public/assets/photos/*.webp` (۲۸ نسخه‌ی وب برای جفت‌تصویرهای C1–C7 و CF1 و ۱۲ نمونه‌کار؛ با `npm run photos` از `references/inspiration/`، نگاشت در `src/config/photos.ts`) | عکس‌های الهام از اینترنت (جمع‌آوری الینا) | **مجوز نامشخص.** تصمیم الینا (آبان ۱۴۰۵): در سایت عمومی هم نمایش داده می‌شوند، با برچسب «تصویر نمونه» / «نمونه‌کار نمایشی» |

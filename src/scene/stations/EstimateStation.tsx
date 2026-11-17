@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QualityTier } from '../../config/personas';
+import type { WorkType } from '../../config/questions';
 import { useRateTable } from '../../config/rateStore';
-import { millionRange, minimumNote } from '../../estimate/format';
+import { includesNote, minimumNote, timeParts, totalRange } from '../../estimate/format';
 import { estimateForAnswers } from '../../estimate/forAnswers';
 import { flowStore, useFlow } from '../../experience/flow';
 import { useUi } from '../../experience/uiStore';
@@ -61,39 +62,45 @@ export function EstimateStation() {
       <GlassPanel
         label="estimate-card"
         w={2.9}
-        h={2.05}
-        at={{ angle: A, radius: R, y: 1.78 }}
+        h={2.15}
+        at={{ angle: A, radius: R, y: 1.82 }}
         deps={[result, workLabel, tierLabel, lang, t]}
         draw={(g, W, H) => {
-          text(g, t('experience.estimateCard.approx'), W / 2, H * 0.14, 54, UI.ink, true);
+          text(g, t('experience.estimateCard.approx'), W / 2, H * 0.12, 50, UI.ink, true);
           if (result.status !== 'ok') {
             paragraph(g, t('estimate.unavailable'), W / 2, H * 0.45, 36, UI.accentText, true, W - 120, 2);
             return;
           }
           const qty = `${n(result.quantity)} ${t(`units.${result.unit}`)}`;
-          fitText(g, `${workLabel}  •  ${qty}  •  ${t('experience.estimateCard.level', { tier: tierLabel })}`, W / 2, H * 0.26, 30, UI.inkSoft, false, W - 80);
-          // the figure sits in a brighter glass well with a white edge
-          roundRect(g, W * 0.1, H * 0.33, W * 0.8, H * 0.2, 30);
+          fitText(g, `${workLabel}  •  ${qty}  •  ${t('experience.estimateCard.level', { tier: tierLabel })}`, W / 2, H * 0.215, 30, UI.inkSoft, false, W - 80);
+          // the TOTAL project price, large, in a brighter glass well with a white edge
+          roundRect(g, W * 0.08, H * 0.27, W * 0.84, H * 0.3, 34);
           g.fillStyle = 'rgba(255,255,255,0.62)';
           g.fill();
           g.lineWidth = 2;
           g.strokeStyle = UI.edge;
           g.stroke();
-          const range = millionRange(result, t, n);
-          font(g, 46, true);
-          fitText(g, range, W / 2, H * 0.46, 46, warmTextGradient(g, W / 2, Math.min(W * 0.76, g.measureText(range).width)), true, W * 0.76);
-          const minimum = minimumNote(result, t, n);
-          text(
-            g,
-            result.weeks ? t('experience.estimateCard.time', { min: n(result.weeks.min), max: n(result.weeks.max) }) : t('experience.estimateCard.noTime'),
-            W / 2,
-            H * (minimum ? 0.61 : 0.64),
-            34,
-            UI.ink,
-          );
-          if (minimum) fitText(g, minimum, W / 2, H * 0.69, 24, UI.inkSoft, false, W - 120);
-          paragraph(g, t('estimate.disclaimer'), W / 2, H * (minimum ? 0.785 : 0.765), 24, UI.inkMuted, false, W - 120, 2);
-          if (result.isSample) text(g, t('estimate.sample'), W / 2, H * 0.885, 24, UI.bronzeDeep, true);
+          fitText(g, t('experience.estimateCard.total'), W / 2, H * 0.325, 24, UI.inkMuted, 500, W * 0.76);
+          const range = totalRange(result, t, n);
+          font(g, 60, true);
+          fitText(g, range, W / 2, H * 0.425, 60, warmTextGradient(g, W / 2, Math.min(W * 0.78, g.measureText(range).width)), true, W * 0.78);
+          // under the total, small: what it includes, and that the rates are samples
+          const small = [includesNote(result, t), result.isSample ? t('estimate.sample') : ''].filter(Boolean).join('  ·  ');
+          fitText(g, small, W / 2, H * 0.515, 24, UI.bronzeDeep, 500, W * 0.78);
+          const minimum = minimumNote(result, t, n, answers.A1 as WorkType | undefined);
+          // time: full building shows the total, then its two parts (design + construction) under it
+          const time = timeParts(result, t, n);
+          let y = H * 0.64;
+          if (!time) fitText(g, t('experience.estimateCard.noTime'), W / 2, y, 32, UI.ink, false, W - 120);
+          else if (!time.parts) fitText(g, t('experience.estimateCard.time', { span: time.total }), W / 2, y, 32, UI.ink, false, W - 120);
+          else {
+            y = H * 0.625;
+            fitText(g, t('experience.estimateCard.timeTotal', { span: time.total }), W / 2, y, 32, UI.ink, false, W - 120);
+            y += H * 0.06;
+            fitText(g, time.parts, W / 2, y, 24, UI.inkSoft, false, W - 120);
+          }
+          if (minimum) fitText(g, minimum, W / 2, (y += H * 0.065), 23, UI.inkSoft, false, W - 120);
+          paragraph(g, t('estimate.disclaimer'), W / 2, Math.max(y + H * 0.1, H * 0.78), 23, UI.inkMuted, false, W - 120, 2);
         }}
       />
       {TIERS.map((tr, i) => {

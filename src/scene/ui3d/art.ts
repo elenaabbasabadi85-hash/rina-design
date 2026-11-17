@@ -489,8 +489,8 @@ export const PAIR_ART: Record<string, [string, string]> = {
 };
 
 /**
- * Draws the picture `name`. In the LOCAL class build only, a real photo for `photoKey`
- * (scripts/classPhotos.ts) is drawn instead once it has loaded; otherwise always the procedural one.
+ * Draws the picture `name`, or the real photo for `photoKey` (src/config/photos.ts) once it has
+ * loaded; the procedural picture stays as the fallback.
  */
 export function drawArt(name: string, g: G, x: number, y: number, w: number, h: number, photoKey?: string) {
   if (drawPhoto(photoKey, g, x, y, w, h)) return;

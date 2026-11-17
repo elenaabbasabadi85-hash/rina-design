@@ -55,6 +55,12 @@ export interface FlowState {
    * text — read it through analysisOf(), which ignores an analysis of an older text.
    */
   analysis: TextAnalysis | undefined;
+  /**
+   * The furthest step the client has reached (an index into visibleQuestions; the number of
+   * questions once they reached the brief). Lets them go back, change something, and continue
+   * from where they were.
+   */
+  furthest: number;
 
   start(): void;
   /** Stores a valid answer for a visible question. Returns false (and stores nothing) if invalid. */
@@ -66,6 +72,10 @@ export interface FlowState {
   back(): void;
   /** Return to an earlier question (station bar → an earlier section). Only backwards, only while answering. */
   jumpBack(step: number): boolean;
+  /** Forward to a later question — only past questions that already have a valid answer (or are optional). */
+  jumpForward(step: number): boolean;
+  /** «ادامه از جایی که بودم»: to the furthest step reached (or the first one that still needs an answer, or the brief). */
+  resume(): boolean;
   goTo(stage: Exclude<Stage, 'welcome' | 'questions'>): boolean;
   setTier(tier: QualityTier): void;
   /** Stores the analysis of the current D2 text. Returns false (and stores nothing) if it is for another text. */
@@ -85,6 +95,50 @@ export interface Progress {
 }
 
 // ------------------------------------------------------------------ selectors
+
+/** Index of the first visible, required question without a valid answer; -1 if there is none. */
+export function firstOpenStep(answers: Answers): number {
+  return visibleQuestions(answers).findIndex((q) => !q.optional && (answers[q.id] === undefined || !isValidAnswer(q, answers[q.id])));
+}
+
+/** True if every visible question before `step` has a valid answer (or is optional and skipped). */
+export function answeredBefore(answers: Answers, step: number): boolean {
+  return visibleQuestions(answers)
+    .slice(0, step)
+    .every((q) => (answers[q.id] === undefined ? !!q.optional : isValidAnswer(q, answers[q.id])));
+}
+
+/**
+ * Where «continue where I left off» goes: a step index, 'brief' (everything answered and the client
+ * had reached the brief), or null when there is nothing ahead to skip to.
+ */
+export function resumeTarget(s: Pick<FlowState, 'stage' | 'answers' | 'step' | 'furthest'>): number | 'brief' | null {
+  if (s.stage !== 'questions') return null;
+  const total = visibleQuestions(s.answers).length;
+  const open = firstOpenStep(s.answers);
+  // a changed answer can add a question that still needs an answer: that comes first
+  if (open >= 0) return open > s.step ? open : null;
+  if (s.furthest >= total) return 'brief';
+  const target = Math.min(s.furthest, total - 1);
+  return target > s.step ? target : null;
+}
+
+/**
+ * Drops answers to questions that are no longer shown (a changed answer took them out of the client's
+ * path, e.g. work type interior → facade). Answers that still apply are kept as they are.
+ */
+export function pruneAnswers(answers: Answers): Answers {
+  const visible = new Set(visibleQuestions(answers).map((q) => q.id));
+  if (Object.keys(answers).every((k) => visible.has(k))) return answers;
+  return Object.fromEntries(Object.entries(answers).filter(([k]) => visible.has(k)));
+}
+
+/** Questions that appear / disappear between two sets of answers */
+export function questionChanges(before: Answers, after: Answers): { added: string[]; removed: string[] } {
+  const a = visibleQuestions(before).map((q) => q.id);
+  const b = visibleQuestions(after).map((q) => q.id);
+  return { added: b.filter((id) => !a.includes(id)), removed: a.filter((id) => !b.includes(id)) };
+}
 
 export function currentQuestion(s: Pick<FlowState, 'answers' | 'step' | 'stage'>): Question | undefined {
   return s.stage === 'questions' ? visibleQuestions(s.answers)[s.step] : undefined;
@@ -172,6 +226,7 @@ const initial = {
   step: 0,
   tier: undefined as QualityTier | undefined,
   analysis: undefined as TextAnalysis | undefined,
+  furthest: 0,
 };
 
 export interface FlowStoreOptions {
@@ -192,7 +247,9 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
 
   const creator = (set: StoreApi<FlowState>['setState'], get: StoreApi<FlowState>['getState']): FlowState => {
     const enter = (stage: Stage, step = get().step) => {
-      set({ stage, step });
+      // reaching the brief = every question seen
+      const furthest = stage === 'questions' ? Math.max(get().furthest, step) : ORDER.indexOf(stage) >= 2 ? visibleQuestions(get().answers).length : get().furthest;
+      set({ stage, step, furthest });
       emit({ name: 'stage_enter', stage });
       if (stage === 'questions') {
         const q = visibleQuestions(get().answers)[step];
@@ -200,7 +257,7 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
       }
     };
     const viewStep = (step: number) => {
-      set({ step });
+      set({ step, furthest: Math.max(get().furthest, step) });
       const q = visibleQuestions(get().answers)[step];
       emit({ name: 'step_view', stage: 'questions', questionId: q?.id, step });
     };
@@ -218,7 +275,8 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
         if (s.stage !== 'questions' || !q) return false;
         if (!visibleQuestions(s.answers).some((v) => v.id === questionId)) return false;
         if (!isValidAnswer(q, value)) return false;
-        set({ answers: { ...s.answers, [questionId]: value } });
+        // answers to questions this one takes out of the path are cleared; the rest stay
+        set({ answers: pruneAnswers({ ...s.answers, [questionId]: value }) });
         emit({ name: 'step_answer', stage: 'questions', questionId, step: s.step });
         return true;
       },
@@ -266,6 +324,26 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
         emit({ name: 'step_back', stage: 'questions', questionId: currentQuestion(s)?.id, step: s.step });
         viewStep(step);
         return true;
+      },
+
+      jumpForward(step) {
+        const s = get();
+        if (s.stage !== 'questions' || !Number.isInteger(step) || step <= s.step) return false;
+        if (step >= visibleQuestions(s.answers).length || !answeredBefore(s.answers, step)) return false;
+        viewStep(step);
+        return true;
+      },
+
+      resume() {
+        const s = get();
+        const target = resumeTarget(s);
+        if (target === null) return false;
+        if (target === 'brief') {
+          if (!isComplete(s.answers)) return false;
+          enter('brief');
+          return true;
+        }
+        return get().jumpForward(target);
       },
 
       goTo(stage) {
@@ -316,7 +394,7 @@ export function createFlowStore({ onEvent, persist: usePersist = true }: FlowSto
     persist(creator, {
       name: 'rina.flow.v1',
       storage: createJSONStorage(() => safeSessionStorage),
-      partialize: (s) => ({ stage: s.stage, answers: s.answers, step: s.step, tier: s.tier, analysis: s.analysis }) as unknown as FlowState,
+      partialize: (s) => ({ stage: s.stage, answers: s.answers, step: s.step, tier: s.tier, analysis: s.analysis, furthest: s.furthest }) as unknown as FlowState,
     }),
   );
 }

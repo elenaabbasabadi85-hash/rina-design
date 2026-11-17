@@ -1,4 +1,4 @@
-import type { DurationBand, RateRow, RateTable } from '../estimate/engine';
+import type { DurationBand, RateKey, RateRow, RateTable } from '../estimate/engine';
 
 /**
  * SAMPLE rates (Elena, 22 Aban 1405) — the office's worksheet (rina-design-rates-worksheet.md) is
@@ -7,13 +7,16 @@ import type { DurationBand, RateRow, RateTable } from '../estimate/engine';
  * edits it per browser (rateStore.ts).
  *
  * Design work (interior_design, facade_design, full_building) is the office's DESIGN FEE;
- * renovation (interior_renovation, facade_renovation) is the EXECUTION cost. The first sample
- * table priced interior design like execution, about 5× too high.
+ * renovation (interior_renovation, facade_renovation) is the EXECUTION cost. A full building also
+ * adds `construction` (building cost per m² of total built area) to its design fee.
+ *
+ * Aban 1405 update (Elena, Tehran market, autumn 1405): construction 50–60 / 60–80 / 80–100 per m²;
+ * interior renovation 8–10 / 10–14 / 14–20 per m²; facade renovation doubled. Design fees unchanged.
  */
 
 const M = 1_000_000; // toman
 const tiers = (
-  workType: RateRow['workType'],
+  workType: RateKey,
   unit: RateRow['unit'],
   [eco, std, lux]: [[number, number], [number, number], [number, number]],
 ): RateRow[] => [
@@ -29,10 +32,11 @@ export const SAMPLE_RATE_TABLE: RateTable = {
   // million toman: per m² (interior, full building) or per floor (facade)
   rates: [
     ...tiers('interior_design', 'm2', [[0.5, 0.8], [1, 1.8], [2.5, 4.5]]),
-    ...tiers('interior_renovation', 'm2', [[20, 30], [35, 50], [60, 90]]),
+    ...tiers('interior_renovation', 'm2', [[8, 10], [10, 14], [14, 20]]),
     ...tiers('facade_design', 'floor', [[25, 40], [50, 80], [100, 180]]),
-    ...tiers('facade_renovation', 'floor', [[300, 450], [500, 800], [900, 1500]]),
-    ...tiers('full_building', 'm2', [[0.3, 0.5], [0.6, 1], [1.5, 3]]),
+    ...tiers('facade_renovation', 'floor', [[600, 900], [1000, 1600], [1800, 3000]]),
+    ...tiers('full_building', 'm2', [[0.3, 0.5], [0.6, 1], [1.5, 3]]), // design fee
+    ...tiers('construction', 'm2', [[50, 60], [60, 80], [80, 100]]), // full building: the building itself
   ],
   zones: {
     tehran_1_3: 1.3,
@@ -42,13 +46,15 @@ export const SAMPLE_RATE_TABLE: RateTable = {
     province: 0.85,
   },
   // All week numbers are SAMPLES (is_sample=true). Design work = design time; renovation = execution
-  // time, so it is longer than designing the same space. full_building is a design fee, so its bands
-  // are design time (they used to be construction time, 30–100 weeks).
+  // time, so it is longer than designing the same space. full_building bands are design time;
+  // `construction` bands are the building time that follows it (Elena, Aban 1405: show both together),
+  // by total built area: 12–18 / 18–24 / 24–36 months. Permit time (پروانه) is not included.
   durations: [
     ...bands('interior_design', [[0, 80, 3, 5], [80, 150, 6, 10], [150, 300, 10, 16], [300, null, 16, 24]]),
     ...bands('interior_renovation', [[0, 80, 8, 12], [80, 150, 12, 18], [150, 300, 16, 26], [300, null, 24, 36]]),
     ...bands('facade_design', [[1, 3, 4, 7], [3, 6, 7, 11], [6, null, 10, 16]]),
     ...bands('facade_renovation', [[1, 3, 8, 12], [3, 6, 12, 18], [6, null, 16, 26]]),
     ...bands('full_building', [[0, 300, 8, 14], [300, 800, 12, 20], [800, null, 16, 28]]),
+    ...bands('construction', [[0, 300, 52, 78], [300, 800, 78, 104], [800, null, 104, 156]]),
   ],
 };

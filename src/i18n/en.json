@@ -101,7 +101,11 @@
     "continue": "Continue",
     "skip": "Skip",
     "pointsLeft": "Points left: {{left}}",
-    "sampleImage": "Sample image"
+    "sampleImage": "Sample image",
+    "next": "Next",
+    "resume": "Continue where I left off",
+    "backToSummary": "Back to my answers",
+    "branchChanged": "Changing this answer changed some of the next questions"
   },
   "units": {
     "m2": "m²",
@@ -149,8 +153,8 @@
       "hint": "Between 10 and 5000 m²"
     },
     "A4L": {
-      "title": "Plot area",
-      "hint": "Between 10 and 5000 m²"
+      "title": "Total built area",
+      "hint": "All floors together, 10 to 5,000 m²"
     },
     "A4F": {
       "title": "Number of floors",
@@ -700,11 +704,26 @@
     "suggested": "Our suggestion",
     "range": "{{min}} – {{max}}",
     "weeks": "{{min}}–{{max}} weeks",
+    "months": "{{min}}–{{max}} months",
+    "timeParts": "design {{design}} + construction {{build}}",
     "sample": "Demo version: sample rates",
-    "minimum": "Includes the studio minimum fee: {{amount}} million toman",
-    "minimumFloor": "Includes the studio minimum fee: {{amount}} million toman per floor",
+    "minimum": "Includes the minimum for this kind of work: {{amount}} toman",
+    "minimumFloor": "Includes the minimum for this kind of work: {{amount}} toman per floor",
     "disclaimer": "This is an approximate estimate; the final price is set after a site visit and review by Rina Design's experts.",
-    "unavailable": "Our experts will provide an estimate for this after review."
+    "unavailable": "Our experts will provide an estimate for this after review.",
+    "money": {
+      "million": "million",
+      "billion": "billion",
+      "toman": "toman",
+      "range": "{{min}}–{{max}} {{unit}} toman",
+      "rangeMixed": "{{min}} {{minUnit}} – {{max}} {{maxUnit}} toman",
+      "single": "{{v}} {{unit}} toman"
+    },
+    "includes": {
+      "design": "Includes design",
+      "execution": "Includes execution",
+      "design_construction": "Includes design and construction"
+    }
   },
   "experience": {
     "loading": "Preparing the space…",
@@ -798,10 +817,12 @@
       "approx": "Approximate estimate",
       "millionRange": "{{min}} – {{max}} million toman",
       "millionSingle": "{{v}} million toman",
-      "time": "Approximate time: {{min}}–{{max}} weeks",
+      "time": "Approximate time: {{span}}",
       "noTime": "Our experts will advise on timing",
       "level": "{{tier}} level",
-      "register": "Request a consultation"
+      "register": "Request a consultation",
+      "total": "Total project price",
+      "timeTotal": "Approximate total time: {{span}}"
     },
     "form": {
       "title": "Request a consultation",
@@ -830,7 +851,20 @@
         "notes": "Notes can be at most 500 characters"
       },
       "doneTitle": "Your request has been registered",
-      "doneBody": "Thank you, {{name}}. The office will contact you soon.",
+      "doneBody": "Thank you, {{name}}.",
+      "next": {
+        "title": "What happens next",
+        "call": "Within one working day we will call you on {{mobile}} {{when}}.",
+        "review": "On the call we go over your project together and book a site visit or a consultation.",
+        "prepare": "If you have plans or photos of the space, keep them handy: they make the estimate more precise.",
+        "code": "Request code",
+        "when": {
+          "morning": "in the morning",
+          "noon": "around noon",
+          "evening": "in the evening",
+          "any": "during office hours"
+        }
+      },
       "offlineNote": "Demo version: the request was saved in this browser only and was not sent to the office.",
       "summary": {
         "work": "Work",
@@ -989,5 +1023,29 @@
     "natural_oak": "Natural oak",
     "walnut": "Walnut",
     "smoked_oak": "Smoked oak"
+  },
+  "summary": {
+    "open": "Edit answers",
+    "title": "Edit answers",
+    "intro": "Change any answer; you come straight back here afterwards, and the brief and estimate are recalculated from your new answers.",
+    "edit": "Edit",
+    "skipped": "Not answered",
+    "close": "Close",
+    "done": "Done"
+  },
+  "projects": {
+    "title": "My projects",
+    "new": "Start another project",
+    "untitled": "New project",
+    "titleFmt": "{{work}} — {{qty}}",
+    "status": {
+      "draft": "Draft",
+      "submitted": "Submitted"
+    },
+    "current": "current",
+    "open": "Continue",
+    "view": "View",
+    "noEstimate": "Estimate once the questions are done",
+    "note": "The projects of this visit are kept in this browser. Each one is sent as its own request; an unfinished one stays as a draft."
   }
 }

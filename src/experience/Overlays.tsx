@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { analysisFor, sanitizeText, toInsights } from '../analysis/contract';
 import { isValidAnswer, visibleQuestions, type LocationValue, type NumberQuestion, type Question } from '../config/questions';
 import { analysisOf, currentQuestion } from '../flow/store';
+import { totalRange } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import { EmailPreview } from '../email/EmailPreview';
 import { buildManagerEmail, type ManagerEmail } from '../email/managerEmail';
 import { leadStore } from '../lead/leadStore';
-import { insightText } from '../lead/leadSummary';
+import { faDigits, insightText } from '../lead/leadSummary';
 import { validateLead, type Lead, type LeadField } from '../lead/validate';
 import { parseLocalizedNumber } from '../lib/digits';
 import { SECTION_STOP, STOPS } from '../scene/atrium/stops';
@@ -15,8 +16,11 @@ import { useBrief } from '../scene/stations/BriefStation';
 import { useEstimate } from '../scene/stations/EstimateStation';
 import { useAnalysisStatus } from './analysis';
 import { music } from './audio';
-import { flowStore, useFlow } from './flow';
+import { flowStore, snapshotOf, startAnotherProject, useFlow } from './flow';
 import { questionStopOf, useTargetStop } from './atrium';
+import { AnswersDialog, EditAnswersButton, Notice, ProjectsButton, ProjectsDialog, ProjectView, QuestionNav } from './Panels';
+import { projectsStore } from './projects';
+import { openQuestion } from './stageCards';
 import { StageFolder, useFolder } from './StageFolder';
 import { clampZoom, ROOM, useUi, writeMuted, type View } from './uiStore';
 
@@ -36,11 +40,16 @@ export function Overlays({ onExit }: { onExit: () => void }) {
       <TopBar onExit={onExit} />
       {ROOM === 'classic' ? <Nav /> : <AtriumNav />}
       {ROOM === 'atrium' && <StageFolder />}
-      <BackButton />
+      <QuestionNav />
+      <EditAnswersButton />
       <InputBar />
       <InsightChips />
       <ZoomControls />
       <FormDialog />
+      <AnswersDialog />
+      <ProjectsDialog />
+      <ProjectView />
+      <Notice />
       <Loader />
       <FpsMeter />
     </>
@@ -108,7 +117,7 @@ function InsightChips() {
       tabIndex={-1}
       aria-label={t('insights.title')}
       data-testid="insights"
-      className={`${glass} fixed top-16 left-1/2 z-10 max-h-[30vh] w-[min(820px,94vw)] -translate-x-1/2 overflow-auto rounded-3xl px-4 py-3 outline-none`}
+      className={`${glass} fixed top-28 left-1/2 z-10 max-h-[30vh] w-[min(820px,94vw)] -translate-x-1/2 overflow-auto rounded-3xl px-4 py-3 outline-none xl:top-16`}
     >
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
         <h2 className="text-sm font-bold text-[var(--sp-bronze-deep)]">{t('insights.title')}</h2>
@@ -200,6 +209,7 @@ function Nav() {
         <StageButton key={v} n={i + 1} label={t(`experience.nav.${v}`)} on={(view === v || (v === 'brief' && view === 'portfolio')) && !lookUp} onClick={() => useUi.getState().goView(v)} />
       ))}
       <LookUpButton label={t('experience.nav.ceiling')} />
+      <ProjectsButton />
     </nav>
   );
 }
@@ -217,6 +227,12 @@ function goStop(i: number) {
   if (flow.stage === 'welcome' && i === 1) {
     music.start(ui.muted);
     return flow.start();
+  }
+  if (flow.stage === 'brief' || flow.stage === 'estimate') {
+    // change answers after the brief: the first question of that stage (answers are kept)
+    const first = visibleQuestions(flow.answers).findIndex((q) => SECTION_STOP[q.section] === i);
+    ui.set({ locationKind: null, draft: '' });
+    if (first >= 0 && openQuestion(flowStore, first)) return ui.goView('questions');
   }
   if (flow.stage !== 'questions') return ui.goView('questions', i);
   const here = questionStopOf(flow, null);
@@ -260,26 +276,8 @@ function AtriumNav() {
         );
       })}
       <LookUpButton label={t('experience.nav.up')} />
+      <ProjectsButton />
     </nav>
-  );
-}
-
-function BackButton() {
-  const { t } = useTranslation();
-  const stage = useFlow((s) => s.stage);
-  const view = useUi((s) => s.view);
-  if (stage !== 'questions' || view !== 'questions') return null;
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        useUi.getState().set({ locationKind: null, draft: '' });
-        flowStore.getState().back();
-      }}
-      className={`${glass} ${btn} fixed top-16 z-10 ltr:left-4 rtl:right-4`}
-    >
-      <span aria-hidden="true">{'›'}</span> {t('flow.back')}
-    </button>
   );
 }
 
@@ -465,8 +463,16 @@ function FormDialog() {
   const brief = useBrief();
   const est = useEstimate();
   const [f, setF] = useState({ name: '', mobile: '', email: '', bestTime: 'any', notes: '', consent: false });
+  // contact details given for an earlier project of this visit are offered again (editable)
+  useEffect(() => {
+    if (!open || flowStore.getState().stage === 'done') return;
+    const c = projectsStore.get().contact;
+    setF((prev) => (c ? { ...prev, ...c, notes: '', consent: false } : { ...prev, notes: '', consent: false }));
+    setErrors({});
+  }, [open]);
   const [errors, setErrors] = useState<Partial<Record<LeadField, true>>>({});
-  const [sentName, setSentName] = useState('');
+  // what the "next steps" on the done screen need: who, which number, when to call, the request code
+  const [sentTo, setSentTo] = useState({ name: '', mobile: '', bestTime: 'any', code: '' });
   // phase 3 (no database, no email service): the saved request and the email the manager would get
   const [sent, setSent] = useState<{ email: ManagerEmail; persisted: boolean } | null>(null);
   const [preview, setPreview] = useState(false);
@@ -503,8 +509,10 @@ function FormDialog() {
       // the manager always reads Persian
       setSent({ email: buildManagerEmail(saved.lead, i18n.getFixedT('fa')), persisted: saved.persisted });
       setPreview(true);
-      setSentName(r.lead.name);
+      setSentTo({ name: r.lead.name, mobile: r.lead.mobile, bestTime: r.lead.bestTime, code: saved.lead.id.slice(0, 8) });
+      projectsStore.setContact({ name: r.lead.name, mobile: r.lead.mobile, email: r.lead.email ?? '', bestTime: r.lead.bestTime });
       flowStore.getState().goTo('done');
+      projectsStore.markSubmitted(saved.lead.id, est?.result ?? null, snapshotOf(flowStore.getState()));
     } finally {
       setBusy(false);
     }
@@ -523,7 +531,7 @@ function FormDialog() {
     [
       t('experience.form.summary.estimate'),
       result?.status === 'ok'
-        ? t('experience.estimateCard.millionRange', { min: formatNumber(result.cost.min / 1e6, lang), max: formatNumber(result.cost.max / 1e6, lang) })
+        ? totalRange(result, t, (v) => formatNumber(v, lang))
         : '',
     ],
   ];
@@ -542,10 +550,32 @@ function FormDialog() {
             <h2 id="lead-title" className="mb-2 text-xl font-bold">
               {t('experience.form.doneTitle')} ✓
             </h2>
-            <p className="mb-3 text-sm leading-7 text-[var(--sp-ink)]">{t('experience.form.doneBody', { name: sentName })}</p>
+            <p className="mb-3 text-sm leading-7 text-[var(--sp-ink)]">{t('experience.form.doneBody', { name: sentTo.name })}</p>
+            {/* what happens next, so the client is not left wondering (Elena, Aban 1405) */}
+            <div data-testid="done-next" className="mb-3 rounded-2xl border border-white/90 bg-white/55 px-4 py-3">
+              <p className="mb-1 text-xs font-bold text-[var(--sp-bronze-deep)]">{t('experience.form.next.title')}</p>
+              <ol className={`${lang === 'fa' ? '[list-style-type:persian]' : 'list-decimal'} space-y-1 ps-5 text-[13px] leading-7 text-[var(--sp-ink)]`}>
+                <li>
+                  {t('experience.form.next.call', {
+                    when: t(`experience.form.next.when.${sentTo.bestTime}`),
+                    mobile: lang === 'fa' ? faDigits(sentTo.mobile) : sentTo.mobile,
+                  })}
+                </li>
+                <li>{t('experience.form.next.review')}</li>
+                <li>{t('experience.form.next.prepare')}</li>
+              </ol>
+              {sentTo.code && (
+                <p className="mt-2 text-xs text-[var(--sp-ink-soft)]">
+                  {t('experience.form.next.code')}: <span dir="ltr" className="font-mono">{sentTo.code}</span>
+                </p>
+              )}
+            </div>
             <p className="mb-4 text-xs text-[var(--sp-ink-soft)]">{t('experience.form.offlineNote')}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnPrimary}>
+              <button type="button" data-testid="done-start-another" onClick={startAnotherProject} className={btnPrimary}>
+                + {t('projects.new')}
+              </button>
+              <button type="button" onClick={() => useUi.getState().set({ formOpen: false })} className={btnGhost}>
                 {t('experience.form.close')}
               </button>
               {sent && (
