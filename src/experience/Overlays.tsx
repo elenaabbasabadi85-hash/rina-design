@@ -16,6 +16,7 @@ import { useBrief } from '../scene/stations/BriefStation';
 import { useEstimate } from '../scene/stations/EstimateStation';
 import { useAnalysisStatus } from './analysis';
 import { music } from './audio';
+import { MascotGuide } from './MascotGuide';
 import { flowStore, snapshotOf, startAnotherProject, useFlow } from './flow';
 import { questionStopOf, useTargetStop } from './atrium';
 import { AnswersDialog, EditAnswersButton, Notice, ProjectsButton, ProjectsDialog, ProjectView, QuestionNav } from './Panels';
@@ -50,6 +51,7 @@ export function Overlays({ onExit }: { onExit: () => void }) {
       <ProjectsDialog />
       <ProjectView />
       <Notice />
+      <MascotGuide />
       <Loader />
       <FpsMeter />
     </>
