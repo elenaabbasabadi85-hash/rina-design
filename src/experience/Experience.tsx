@@ -12,6 +12,8 @@ import { QuestionStation } from '../scene/stations/QuestionStation';
 import { WelcomeStation } from '../scene/stations/WelcomeStation';
 import { setCanvasLanguage } from '../scene/ui3d/canvas2d';
 import { music } from './audio';
+import { backTarget } from './backGesture';
+import { useFolder } from './StageFolder';
 import { activeAdjustments } from '../analysis/contract';
 import type { WorkType } from '../config/questions';
 import { buildBrief } from '../brief/buildBrief';
@@ -78,6 +80,36 @@ export default function Experience({ onExit, intent }: { onExit: () => void; int
       if (ui.zoom) ui.setZoom(null);
     };
     window.addEventListener('keydown', onKey);
+    // Back (phone gesture / browser button) closes what is open first; it leaves the space only
+    // when nothing is (feedback 1: Back used to drop the visitor out of the space, music cut dead).
+    // popstate runs before App's hashchange, so restoring #space here keeps the space open.
+    const onPop = () => {
+      const ui = useUi.getState();
+      const target = backTarget({ ...ui, folderOpen: useFolder.getState().open });
+      if (!target) return;
+      history.pushState(null, '', '#space');
+      switch (target) {
+        case 'zoom':
+          return ui.setZoom(null);
+        case 'form':
+          ui.set({ formOpen: false });
+          if (flowStore.getState().stage === 'form') flowStore.getState().back();
+          return;
+        case 'summary':
+          return ui.set({ summaryOpen: false });
+        case 'projectView':
+          return ui.set({ viewProject: null, projectsOpen: true });
+        case 'projects':
+          return ui.set({ projectsOpen: false });
+        case 'folder':
+          return useFolder.getState().close();
+        case 'lookUp':
+          return ui.set({ lookUp: false });
+        case 'portfolio':
+          return ui.goView('brief');
+      }
+    };
+    window.addEventListener('popstate', onPop);
     if (DEBUG) {
       const w = window as unknown as { __rina?: Record<string, unknown> };
       w.__rina = Object.assign(w.__rina ?? {}, {
@@ -99,7 +131,8 @@ export default function Experience({ onExit, intent }: { onExit: () => void; int
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKey);
-      music.stop();
+      window.removeEventListener('popstate', onPop);
+      music.stop(); // fades out over 1.5 s (audio.ts)
     };
   }, []);
 

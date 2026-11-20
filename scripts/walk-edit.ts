@@ -156,6 +156,15 @@ for (const lang of ['fa', 'en'] as const) {
     await page.getByRole('button', { name: L(/^ادامه$/, /^Continue$/) }).click();
     await page.getByTestId('done-start-another').waitFor();
     await shot('06-done-start-another');
+    // feedback 1: «دیدن ایمیل مدیر» on the done screen opens the whole email; «ادامه» comes back
+    await page.getByRole('button', { name: L(/دیدن ایمیل مدیر/, /manager email/i) }).click();
+    await page.getByTestId('email-preview').waitFor();
+    const fh = await page.getByTestId('email-preview').locator('iframe').evaluate((f) => f.getBoundingClientRect().height);
+    check(fh > 900, `the email preview shows the whole email (${Math.round(fh)} px tall)`);
+    await page.screenshot({ path: `${OUT}/06b-email-preview-${tag}.png` });
+    await page.getByTestId('email-preview-continue').click();
+    await page.getByTestId('done-start-another').waitFor();
+    check((await page.getByTestId('email-preview').count()) === 0, '«ادامه» returns to the done screen');
     await page.getByTestId('done-start-another').click();
     await sleep(800);
     check((await state()).stage === 'questions' && (await current())?.id === 'A1', 'a fresh questionnaire, no reload');

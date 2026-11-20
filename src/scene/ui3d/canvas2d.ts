@@ -180,8 +180,8 @@ const DENSE = ROOM === 'classic';
 /** Runs `draw` with the soft warm shadow that keeps white text readable on the peach-gold gradient. */
 export function onGradient(g: G, draw: () => void) {
   g.save();
-  g.shadowColor = 'rgba(150,64,6,0.55)';
-  g.shadowBlur = 5;
+  g.shadowColor = 'rgba(110,40,4,0.6)';
+  g.shadowBlur = 4;
   g.shadowOffsetY = 1.5;
   draw();
   g.restore();
@@ -254,34 +254,63 @@ function gloss(g: G, y: number, h: number, strength: number) {
 }
 
 /**
- * Pill button. Filled = primary (orange → peach → gold gradient, white text with a slight shadow),
- * outline = secondary (light cream glass with a peach shadow, dark ink).
+ * Filled-button colour: the same orange family as peachGradient, but deep enough end to end that a
+ * white label stays readable on it (≥ 3:1 for large bold text) whatever is behind the panel.
+ * Feedback 1 (Azar 1405): the light-gold end of the old gradient left white text unreadable over the tree.
  */
-export function pill(g: G, label: string, cx: number, cy: number, w: number, filled: boolean, h = 62, size = 30) {
+export function buttonGradient(g: G, x: number, y: number, w: number, h: number) {
+  const rtl = textDirection === 'rtl';
+  const gr = g.createLinearGradient(rtl ? x + w : x, y, rtl ? x : x + w, y + h);
+  gr.addColorStop(0, '#E8651C');
+  gr.addColorStop(0.6, '#D9581A');
+  gr.addColorStop(1, '#C24E10');
+  return gr;
+}
+
+/**
+ * Pill button. Filled = primary (deep orange, white text with a slight shadow); outline = secondary
+ * (near-opaque cream with a bronze edge, dark ink). Both carry a soft dark drop shadow so they stand
+ * off any background — pale wall, bright window or the green of the tree.
+ * `selected` (a chosen option, e.g. the quality tier): filled, a ✓ before the label and a second
+ * ring around the button, so the choice is clear apart from hover (hover only warms the edge).
+ */
+export function pill(g: G, label: string, cx: number, cy: number, w: number, filled: boolean, h = 62, size = 30, selected = false) {
   const x = cx - w / 2;
   const y = cy - h / 2;
+  if (selected) {
+    // the outer ring: white halo, then deep orange
+    roundRect(g, x - 7, y - 7, w + 14, h + 14, h / 2 + 7);
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(255,255,255,0.95)';
+    g.stroke();
+    roundRect(g, x - 10, y - 10, w + 20, h + 20, h / 2 + 10);
+    g.lineWidth = 3;
+    g.strokeStyle = '#C24E10';
+    g.stroke();
+  }
   g.save();
   roundRect(g, x, y, w, h, h / 2);
-  g.shadowColor = filled ? 'rgba(255,126,51,0.42)' : 'rgba(214,138,72,0.34)';
-  g.shadowBlur = 14;
-  g.shadowOffsetY = 5;
-  if (filled) g.fillStyle = peachGradient(g, x, y, w, h);
+  g.shadowColor = filled ? 'rgba(120,48,6,0.5)' : 'rgba(50,32,18,0.38)';
+  g.shadowBlur = 12;
+  g.shadowOffsetY = 4;
+  if (filled) g.fillStyle = buttonGradient(g, x, y, w, h);
   else {
     const body = g.createLinearGradient(0, y, 0, y + h);
-    body.addColorStop(0, `rgba(255,252,247,${DENSE ? 0.94 : 0.86})`);
-    body.addColorStop(1, `rgba(255,241,224,${DENSE ? 0.9 : 0.78})`);
+    body.addColorStop(0, 'rgba(255,252,247,0.98)');
+    body.addColorStop(1, 'rgba(255,244,230,0.96)');
     g.fillStyle = body;
   }
   g.fill();
   g.restore();
   roundRect(g, x, y, w, h, h / 2);
-  gloss(g, y, h, filled ? 0.34 : 0.5);
-  roundRect(g, x + 1, y + 1, w - 2, h - 2, h / 2);
-  g.lineWidth = 2;
-  g.strokeStyle = filled ? 'rgba(255,255,255,0.78)' : UI.edge;
+  gloss(g, y, h, filled ? 0.22 : 0.45);
+  roundRect(g, x + 1.5, y + 1.5, w - 3, h - 3, h / 2 - 1.5);
+  g.lineWidth = filled ? 2 : 2.5;
+  g.strokeStyle = filled ? 'rgba(255,255,255,0.85)' : UI.bronzeDeep;
   g.stroke();
-  if (filled) onGradient(g, () => fitText(g, label, cx, cy + size * 0.35, size, '#FFFFFF', 700, w - 36));
-  else fitText(g, label, cx, cy + size * 0.35, size, UI.ink, 500, w - 36);
+  const text_ = selected ? `✓ ${label}` : label;
+  if (filled) onGradient(g, () => fitText(g, text_, cx, cy + size * 0.35, size, '#FFFFFF', 700, w - 36));
+  else fitText(g, text_, cx, cy + size * 0.35, size, UI.ink, 600, w - 36);
 }
 
 /** Small round "selected" mark: a peach-gold disc with a white tick, or an empty bronze ring. */
@@ -415,17 +444,17 @@ export function roundButton(g: G, cx: number, cy: number, r: number, label: stri
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
   if (enabled) {
-    g.shadowColor = on ? 'rgba(255,126,51,0.4)' : 'rgba(214,138,72,0.28)';
+    g.shadowColor = on ? 'rgba(120,48,6,0.45)' : 'rgba(50,32,18,0.32)';
     g.shadowBlur = 10;
     g.shadowOffsetY = 3;
   }
-  g.fillStyle = on ? peachGradient(g, cx - r, cy - r, 2 * r, 2 * r) : enabled ? 'rgba(255,255,255,0.86)' : 'rgba(255,255,255,0.35)';
+  g.fillStyle = on ? buttonGradient(g, cx - r, cy - r, 2 * r, 2 * r) : enabled ? 'rgba(255,253,249,0.97)' : 'rgba(255,255,255,0.5)';
   g.fill();
   g.restore();
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
-  g.lineWidth = 2;
-  g.strokeStyle = on ? 'rgba(255,255,255,0.85)' : enabled ? UI.bronze : 'rgba(217,165,95,0.3)';
+  g.lineWidth = 2.5;
+  g.strokeStyle = on ? 'rgba(255,255,255,0.85)' : enabled ? UI.bronzeDeep : 'rgba(164,111,40,0.35)';
   g.stroke();
   if (on) onGradient(g, () => text(g, label, cx, cy + r * 0.38, r * 1.1, '#FFFFFF', 700));
   else text(g, label, cx, cy + r * 0.38, r * 1.1, enabled ? UI.ink : UI.inkDim, 500);

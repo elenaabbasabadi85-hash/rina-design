@@ -19,7 +19,7 @@ import { formatNumber } from '../../i18n/format';
 import { PAIR_ART, drawArt } from '../ui3d/art';
 import { usePhotoVersion } from '../ui3d/photos';
 import { drawBoard, drawMaterial, preloadMaterials, useMaterialVersion } from '../ui3d/materials';
-import { canvasDirection, checkMark, choiceCard, font, fitText, glass, onGradient, paragraph, paragraphStart, peachGradient, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
+import { buttonGradient, canvasDirection, checkMark, choiceCard, font, fitText, glass, onGradient, paragraph, paragraphStart, peachGradient, pill, roundButton, roundRect, text, textStart, UI, type G } from '../ui3d/canvas2d';
 import { GlassPanel, type Region } from '../ui3d/GlassPanel';
 import { cardGrid, PANEL_RADIUS, rowOffsets } from '../ui3d/place';
 
@@ -297,7 +297,7 @@ function Pair({ q, answers }: { q: Question; answers: Answers }) {
         deps={[t, answers[q.id]]}
         onClick={() => choose('both')}
         draw={(g, W, H, s) =>
-          pill(g, t(`questions.${q.id}.options.both`), W / 2, H / 2, W * 0.9, answers[q.id] === 'both' || s.hot, s.hot ? 70 : 64, 28)
+          pill(g, t(`questions.${q.id}.options.both`), W / 2, H / 2, W * 0.86, answers[q.id] === 'both' || s.hot, s.hot ? 68 : 64, 28, answers[q.id] === 'both')
         }
       />
     </group>
@@ -575,7 +575,7 @@ function Counters({ q, answers }: { q: CountersQuestion; answers: Answers }) {
           q.toggles.forEach((tg, i) => {
             const cx = Wp * (rtl ? 0.72 - i * 0.44 : 0.28 + i * 0.44);
             const on = !!v.toggles[tg];
-            pill(g, `${on ? '✓ ' : ''}${t(`questions.${q.id}.toggles.${tg}`)}`, cx, Hp * 0.8, Wp * 0.4, on || s.hotRegion === `t:${tg}`, 60, 26);
+            pill(g, t(`questions.${q.id}.toggles.${tg}`), cx, Hp * 0.8, Wp * 0.4, on || s.hotRegion === `t:${tg}`, 60, 26, on);
           });
           if (total === 0) text(g, t('experience.counters.atLeastOne'), Wp / 2, Hp * 0.95, 22, UI.bronzeDeep, 500);
         }}
@@ -750,12 +750,14 @@ function Location({ answers }: { answers: Answers }) {
         draw={(g, Wp, Hp, s) => {
           text(g, t('experience.location.district'), Wp / 2, Hp * 0.22, 32, UI.ink, true);
           regions.forEach((r) => {
-            const on = r.id === selected || r.id === s.hotRegion;
+            // selected = deep orange; hover = an orange edge only, so the choice never looks like a hover
+            const on = r.id === selected;
+            const hot = r.id === s.hotRegion;
             roundRect(g, r.x, r.y, r.w, r.h, 20);
-            g.fillStyle = on ? peachGradient(g, r.x, r.y, r.w, r.h) : 'rgba(255,255,255,0.7)';
+            g.fillStyle = on ? buttonGradient(g, r.x, r.y, r.w, r.h) : 'rgba(255,253,249,0.96)';
             g.fill();
-            g.lineWidth = 2;
-            g.strokeStyle = on ? 'rgba(255,255,255,0.9)' : UI.hair;
+            g.lineWidth = on || hot ? 3 : 2;
+            g.strokeStyle = on ? 'rgba(255,255,255,0.95)' : hot ? '#D9581A' : 'rgba(164,111,40,0.6)';
             g.stroke();
             const num = formatNumber(Number(r.id), lang);
             if (on) onGradient(g, () => text(g, num, r.x + r.w / 2, r.y + r.h * 0.66, 30, '#FFFFFF', true));
