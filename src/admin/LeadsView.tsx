@@ -166,6 +166,8 @@ function LeadDetail({ lead, sum, onBack }: { lead: StoredLead; sum: LeadSummary;
                 [t('email.fields.email'), c.email ?? ''],
                 [t('experience.form.bestTime'), c.bestTime],
                 [t('email.fields.notes'), c.notes ?? ''],
+                [t('email.fields.earlyName'), c.early?.name ?? ''],
+                [t('email.fields.earlyPhone'), c.early?.phoneFa ?? ''],
               ].filter(([, v]) => v) as [string, string][]
             }
           />

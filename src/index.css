@@ -977,6 +977,29 @@ html[lang='en'] .card-title {
   cursor: pointer;
   filter: drop-shadow(0 8px 10px rgba(120, 70, 30, 0.28));
 }
+.mascot-body {
+  position: absolute;
+  inset: 0;
+  display: block;
+  will-change: transform;
+  animation: mascot-breathe 4.2s ease-in-out infinite;
+}
+@keyframes mascot-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+/* pointer depth (set by MascotGuide on a real mouse only): a few px and ~4° at most */
+@media (hover: hover) and (pointer: fine) {
+  .mascot-figure {
+    transform: perspective(500px) translate(calc(var(--tilt-x, 0) * -4px), calc(var(--tilt-y, 0) * -3px)) rotateY(calc(var(--tilt-x, 0) * 4deg)) rotateX(calc(var(--tilt-y, 0) * -3deg));
+    transition: transform 0.35s ease-out;
+  }
+}
 .mascot-figure:focus-visible {
   outline: 2px solid var(--sp-orange);
   outline-offset: 2px;
@@ -988,10 +1011,10 @@ html[lang='en'] .card-title {
   height: 100%;
   object-fit: contain;
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(10px) scale(0.96);
   transition:
-    opacity 0.45s ease,
-    transform 0.45s ease;
+    opacity 0.5s ease,
+    transform 0.5s ease;
   user-select: none;
 }
 .mascot-img.is-active {
@@ -1011,7 +1034,22 @@ html[lang='en'] .card-title {
   font-size: 0.75rem;
   line-height: 1.55;
   cursor: pointer;
-  animation: mascot-bubble-in 0.4s ease both;
+  /* the bubble slides in, then gives one tiny shake */
+  animation:
+    mascot-bubble-in 0.4s ease both,
+    mascot-bubble-shake 0.45s ease-in-out 0.4s both;
+}
+@keyframes mascot-bubble-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-1.6deg);
+  }
+  60% {
+    transform: rotate(1.2deg);
+  }
 }
 @keyframes mascot-bubble-in {
   from {
@@ -1023,7 +1061,7 @@ html[lang='en'] .card-title {
   .mascot {
     bottom: 5.25rem;
     inset-inline-end: 1.25rem;
-    gap: 0.5rem;
+    gap: 0;
   }
   .mascot-figure {
     width: 138px;
@@ -1032,6 +1070,8 @@ html[lang='en'] .card-title {
     margin-bottom: 4.5rem;
   }
   .mascot-bubble {
+    /* the picture has empty margin: pull the bubble in so it sits next to the character */
+    margin-inline-end: -0.5rem;
     max-width: 17rem;
     font-size: 0.875rem;
     padding: 0.65rem 0.9rem;
@@ -1041,6 +1081,14 @@ html[lang='en'] .card-title {
   .mascot-img {
     transition: none;
     transform: none;
+  }
+  .mascot-body {
+    animation: none;
+    will-change: auto;
+  }
+  .mascot-figure {
+    transform: none;
+    transition: none;
   }
   .mascot-bubble {
     animation: none;

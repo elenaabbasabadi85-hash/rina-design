@@ -2,6 +2,7 @@ import type { TextAnalysis } from '../analysis/contract';
 import type { QualityTier } from '../config/personas';
 import type { Answers } from '../config/questions';
 import type { EstimateResult } from '../estimate/engine';
+import type { EarlyContact } from './earlyContact';
 import type { Lead } from './validate';
 
 /**
@@ -16,6 +17,8 @@ export interface StoredLead {
   createdAt: string;
   lang: 'fa' | 'en';
   contact: Lead;
+  /** Optional name / phone the visitor left before the estimate (may differ from `contact`) */
+  early?: EarlyContact;
   /** Full questionnaire answers: brief and estimate can be rebuilt from them (deterministic) */
   answers: Answers;
   tier: QualityTier | undefined;

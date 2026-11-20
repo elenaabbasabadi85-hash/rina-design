@@ -69,7 +69,7 @@ export interface LeadSummary {
   work: string;
   /** Persian calendar, Tehran time */
   when: string;
-  contact: { name: string; mobile: string; mobileFa: string; email?: string; bestTime: string; notes?: string };
+  contact: { name: string; mobile: string; mobileFa: string; email?: string; bestTime: string; notes?: string; early?: { name?: string; phone?: string; phoneFa?: string } };
   /** [label, value]; empty values already dropped */
   project: [string, string][];
   /** null if the questionnaire was not completed */
@@ -182,6 +182,7 @@ export function summarizeLead(lead: StoredLead, t: Translate): LeadSummary {
       email: c.email || undefined,
       bestTime: s(`experience.form.times.${c.bestTime}`),
       notes: c.notes?.trim() || undefined,
+      early: lead.early && (lead.early.name || lead.early.phone) ? { ...lead.early, phoneFa: lead.early.phone ? faDigits(lead.early.phone) : undefined } : undefined,
     },
     project: projectRows(a, s),
     brief,
