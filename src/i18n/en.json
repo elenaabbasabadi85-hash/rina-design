@@ -896,6 +896,25 @@
         "locked": "not reached yet",
         "open": "open"
       }
+    },
+    "mascot": {
+      "welcome": "Hi! I'm your assistant. I'll ask a few short questions and prepare your estimate.",
+      "project": "First, tell me what you'd like to do.",
+      "life": "Tell me a little about your lifestyle so I can choose better.",
+      "taste": "Show me your taste, even roughly.",
+      "brief": "This is a summary of your answers. Edit it if you need to.",
+      "estimate": "Your estimate is ready! This number is approximate; the final price is set after a site visit.",
+      "done": "Thank you! Our team will call you soon.",
+      "name": "Assistant",
+      "show": "Assistant; show message",
+      "close": "Close message",
+      "alt": {
+        "hello": "The assistant waves with a smile",
+        "thinking": "The assistant thinks with a hand on the chin",
+        "pointing": "The assistant points ahead with an outstretched arm",
+        "happy": "The assistant cheers with both hands up",
+        "bye": "The assistant gives a thumbs up and a wink"
+      }
     }
   },
   "email": {

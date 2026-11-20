@@ -946,3 +946,103 @@ html[lang='en'] .card-title {
 .stage-folder.is-compact .card-title {
   font-size: 0.66rem;
 }
+
+/* ---- «دستیار» mascot guide: fixed in the end corner, clear of the stage menu, the folder (start side)
+   and the typed-answer bar. Only transform + opacity move; reduced motion turns it all off. */
+.mascot {
+  position: fixed;
+  z-index: 9;
+  bottom: 9rem;
+  inset-inline-end: 0.5rem;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 0.25rem;
+  pointer-events: none;
+  max-width: calc(100vw - 1rem);
+}
+.mascot > * {
+  pointer-events: auto;
+}
+.mascot-figure {
+  position: relative;
+  flex-shrink: 0;
+  order: 2;
+  width: 78px;
+  aspect-ratio: 386 / 512;
+  border-radius: 1rem;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 8px 10px rgba(120, 70, 30, 0.28));
+}
+.mascot-figure:focus-visible {
+  outline: 2px solid var(--sp-orange);
+  outline-offset: 2px;
+}
+.mascot-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s ease;
+  user-select: none;
+}
+.mascot-img.is-active {
+  opacity: 1;
+  transform: none;
+}
+.mascot > [role='status'] {
+  order: 1;
+  margin-bottom: 2.75rem;
+}
+.mascot-bubble {
+  display: block;
+  max-width: 9.5rem;
+  border-radius: 1rem;
+  padding: 0.5rem 0.7rem;
+  text-align: start;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  cursor: pointer;
+  animation: mascot-bubble-in 0.4s ease both;
+}
+@keyframes mascot-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (min-width: 1024px) {
+  .mascot {
+    bottom: 5.25rem;
+    inset-inline-end: 1.25rem;
+    gap: 0.5rem;
+  }
+  .mascot-figure {
+    width: 138px;
+  }
+  .mascot > [role='status'] {
+    margin-bottom: 4.5rem;
+  }
+  .mascot-bubble {
+    max-width: 17rem;
+    font-size: 0.875rem;
+    padding: 0.65rem 0.9rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-img {
+    transition: none;
+    transform: none;
+  }
+  .mascot-bubble {
+    animation: none;
+  }
+}

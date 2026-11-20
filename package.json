@@ -14,6 +14,7 @@
     "hero": "tsx scripts/hero-image.ts",
     "materials": "tsx scripts/material-textures.ts",
     "photos": "tsx scripts/photos.ts",
+    "mascot": "tsx scripts/mascot.ts",
     "seed": "tsx scripts/seed.ts",
     "shot": "tsx scripts/screenshot.ts",
     "walk": "tsx scripts/walkthrough.ts",
