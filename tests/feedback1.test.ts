@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHORD_SECONDS, CHORDS, FADE_OUT_S, MUSIC_SRC, MUSIC_VOLUME } from '../src/experience/audio';
+import { existsSync, statSync } from 'node:fs';
+import { CHORD_SECONDS, CHORDS, FADE_OUT_S, FILE_VOLUME, MUSIC_SRC, MUSIC_VOLUME, XFADE_S } from '../src/experience/audio';
 import { backTarget, type BackState } from '../src/experience/backGesture';
 import { MAX_TEXTURE_SIDE, textureScale } from '../src/scene/ui3d/GlassPanel';
 
@@ -29,6 +30,17 @@ describe('ambient music', () => {
 
   it('keeps the MUSIC_SRC switch for a real file', () => {
     expect(MUSIC_SRC === null || typeof MUSIC_SRC === 'string').toBe(true);
+  });
+
+  it('plays public/audio/ambient.mp3, softly, with a crossfaded loop', () => {
+    expect(MUSIC_SRC).toBe('/audio/ambient.mp3');
+    const file = 'public' + MUSIC_SRC;
+    expect(existsSync(file)).toBe(true);
+    expect(statSync(file).size).toBeLessThan(2_000_000);
+    expect(FILE_VOLUME).toBeGreaterThan(0);
+    expect(FILE_VOLUME).toBeLessThanOrEqual(MUSIC_VOLUME);
+    expect(XFADE_S).toBeGreaterThanOrEqual(2);
+    expect(XFADE_S).toBeLessThanOrEqual(8);
   });
 });
 
