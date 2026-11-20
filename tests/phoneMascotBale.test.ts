@@ -81,11 +81,13 @@ describe('Bale notification (browser)', () => {
 
 describe('mascot motion css', () => {
   const css = readFileSync('src/index.css', 'utf8');
-  it('breathes, shakes the bubble, tilts only with a fine pointer, and all of it stops with reduced motion', () => {
-    expect(css).toContain('mascot-breathe');
+  it('floats, shakes the bubble, tilts only with a fine pointer, and all of it stops with reduced motion', () => {
+    expect(css).toContain('mascot-float');
+    expect(css).toContain('mascot-sway');
+    expect(css).toContain('mascot-shadow');
     expect(css).toContain('mascot-bubble-shake');
     expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\)[^{]*\{\s*\.mascot-figure/);
-    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce) {', css.indexOf('.mascot-body {\n    animation: none')));
+    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce) {'));
     expect(reduced).toContain('.mascot-body');
     expect(reduced).toContain('.mascot-figure');
   });

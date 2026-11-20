@@ -10,7 +10,7 @@ import { initReactI18next } from 'react-i18next';
 import faJson from '../src/i18n/fa.json';
 import enJson from '../src/i18n/en.json';
 
-/** «دستیار» mascot guide: right pose and line per step, both languages, accessible markup */
+/** «النا» (Elena) mascot guide: right pose and line per step, both languages, accessible markup */
 
 const i18n = createInstance();
 await i18n.use(initReactI18next).init({ lng: 'fa', resources: { fa: { translation: faJson }, en: { translation: enJson } }, interpolation: { escapeValue: false } });
@@ -49,6 +49,23 @@ describe('mascot steps', () => {
     }
   });
 
+  it('is called «النا» / Elena everywhere, never «دستیار» / assistant', () => {
+    expect(fa.welcome).toContain('من النا هستم');
+    expect(en.welcome).toContain("I'm Elena");
+    expect(fa.name).toContain('النا');
+    expect(en.name).toContain('Elena');
+    const all = JSON.stringify([fa, en]);
+    expect(all).not.toMatch(/دستیار|assistant/i);
+    for (const pose of MASCOT_POSES) {
+      expect(fa.alt[pose]).toMatch(/^النا /);
+      expect(en.alt[pose]).toMatch(/^Elena /);
+    }
+  });
+
+  it('keeps the office brand name untouched', () => {
+    expect(readFileSync('src/i18n/fa.json', 'utf8')).toContain('رینا دیزاین');
+  });
+
   it('ships a webp for each pose', () => {
     for (const pose of MASCOT_POSES) expect(existsSync(`public/mascot/${pose}.webp`), pose).toBe(true);
   });
@@ -69,6 +86,19 @@ describe('MascotView', () => {
     await i18n.changeLanguage('en');
     expect(render('welcome')).toContain(en.welcome.replace(/'/g, '&#x27;')); // markup escapes the apostrophe
     await i18n.changeLanguage('fa');
+  });
+
+  it('has the motion layers: ground shadow, float body, sway and hop wrappers', async () => {
+    await i18n.changeLanguage('fa');
+    const html = render('welcome');
+    for (const c of ['mascot-shadow', 'mascot-body', 'mascot-sway', 'mascot-hop']) expect(html).toContain(c);
+    expect(html).toContain(`aria-label="${fa.name}"`);
+  });
+
+  it('turns every mascot animation off with reduced motion', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    const calm = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    for (const c of ['.mascot-body', '.mascot-sway', '.mascot-shadow', '.mascot-bubble', '.mascot-figure']) expect(calm).toContain(c);
   });
 
   it('keeps only the character (and a screen-reader line) once the bubble is closed', async () => {

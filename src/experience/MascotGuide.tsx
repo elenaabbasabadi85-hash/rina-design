@@ -8,8 +8,10 @@ import { useUi } from './uiStore';
 const SECTION_OF_STOP = ['A', 'A', 'B', 'C'] as const;
 
 /**
- * «دستیار»: a small fixed guide in the corner with one short line per step (demo, no network).
- * The pose changes with a soft fade + small move (transform/opacity only, off with reduced motion).
+ * «النا» (Elena): a small fixed guide in the corner with one short line per step (demo, no network).
+ * Motion (all transform/opacity, all off with reduced motion): a visible float with a ground shadow
+ * that breathes with it, a slow few-degree turn around the vertical axis, a pointer-follow tilt
+ * (real mouse only), a hop on every pose change; the bubble gives a clear shake when it appears (CSS).
  * Clicking the bubble closes it; the character stays and brings the bubble back when clicked.
  */
 export function MascotGuide() {
@@ -29,7 +31,9 @@ export function MascotView({ step, initialOpen = true }: { step: MascotStep; ini
   const [open, setOpen] = useState(initialOpen);
   const pose = MASCOT_POSE[step];
   const figure = useRef<HTMLButtonElement>(null);
+  const hop = useRef<HTMLSpanElement>(null);
   useDepthTilt(figure);
+  usePlayOnChange(hop, HOP, pose);
   const line = t(`experience.mascot.${step}`);
   return (
     <aside className="mascot" aria-label={t('experience.mascot.name')}>
@@ -41,11 +45,16 @@ export function MascotView({ step, initialOpen = true }: { step: MascotStep; ini
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        {/* inner wrapper: the slow breathing moves this, the pointer tilt moves the button */}
+        {/* layers: button = pointer tilt; shadow on the ground; body = float; sway = slow turn; hop = one-shot jumps */}
+        <span className="mascot-shadow" aria-hidden="true" />
         <span className="mascot-body">
-          {MASCOT_POSES.map((p) => (
-            <MascotImage key={p} pose={p} active={p === pose} alt={t(`experience.mascot.alt.${p}`)} />
-          ))}
+          <span className="mascot-sway">
+            <span className="mascot-hop" ref={hop}>
+              {MASCOT_POSES.map((p) => (
+                <MascotImage key={p} pose={p} active={p === pose} alt={t(`experience.mascot.alt.${p}`)} />
+              ))}
+            </span>
+          </span>
         </span>
       </button>
       {/* the sentence is always read out politely; when closed it is only for screen readers */}
@@ -78,8 +87,29 @@ function MascotImage({ pose, active, alt }: { pose: MascotPose; active: boolean;
   );
 }
 
+const HOP: Keyframe[] = [
+  { transform: 'translateY(0) rotateY(0deg) scale(1)' },
+  { transform: 'translateY(-16px) rotateY(-14deg) scale(1.04)', offset: 0.35 },
+  { transform: 'translateY(2px) rotateY(6deg) scale(0.98, 1.02)', offset: 0.7 },
+  { transform: 'translateY(0) rotateY(0deg) scale(1)' },
+];
+
+const calmMotion = () => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Plays a short one-shot animation (Web Animations API, compositor-only) whenever `key` changes, not on mount */
+function usePlayOnChange(ref: React.RefObject<HTMLElement>, frames: Keyframe[], key: string) {
+  const prev = useRef(key);
+  useEffect(() => {
+    if (prev.current === key) return; // mount (and StrictMode re-run): no jump
+    prev.current = key;
+    const el = ref.current;
+    if (!el || !el.animate || calmMotion() || document.hidden) return;
+    el.animate(frames, { duration: 650, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+  }, [key, ref, frames]);
+}
+
 /**
- * A very small tilt/shift that follows the mouse, for a feeling of depth. Desktop with a real mouse
+ * A small tilt/shift that follows the mouse, for a feeling of depth. Desktop with a real mouse
  * only (off on touch screens and with reduced motion); at most one style write per animation frame,
  * nothing runs while the tab is hidden; the CSS transition smooths it. transform only, no layout.
  */
@@ -88,8 +118,7 @@ function useDepthTilt(ref: React.RefObject<HTMLElement>) {
     const el = ref.current;
     if (!el || typeof window === 'undefined' || !window.matchMedia) return;
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (!fine.matches || calm.matches) return;
+    if (!fine.matches || calmMotion()) return;
     let frame = 0;
     let x = 0;
     let y = 0;
