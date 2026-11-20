@@ -3,18 +3,23 @@
  * click (browsers only allow audio after a gesture), mute always visible,
  * mute state stored in localStorage (see uiStore).
  *
- * Until a licensed file exists (GitHub issue: ambient music), MUSIC_SRC is null and a
- * soft generated pad plays instead. To use a file: put it in public/audio/ and set MUSIC_SRC
- * (e.g. '/audio/ambient.mp3'); the file then plays, looped, at MUSIC_VOLUME. If it fails to
- * load, the pad plays instead.
+ * The music is public/audio/ambient.mp3 (a 30 s wordless piano/pad piece). It is decoded
+ * once and looped on the Web Audio clock with a crossfade: every copy starts XFADE_S before
+ * the previous one ends, the two overlapping with equal-power fades, so the loop point has
+ * no gap or jump. Played at FILE_VOLUME. If the file cannot be fetched or decoded, the
+ * generated pad below plays instead (kept on purpose — never delete it).
  *
  * Feedback 1 (Azar 1405): the earlier pad was found unsettling (triangle waves, minor and
  * major-7th colours, detuned pairs that beat). Now: pure sine tones, plain major triads in
  * a low open voicing, long slow swells, a warm low-pass, half the volume. And it never stops
  * abruptly: every stop fades out over FADE_OUT_S.
  */
-export const MUSIC_SRC: string | null = null;
-/** half of the earlier 0.25 */
+export const MUSIC_SRC: string | null = '/audio/ambient.mp3';
+/** loudness of the file — tune here; kept soft so it sits under a spoken presentation */
+export const FILE_VOLUME = 0.1;
+/** how long the end of one copy of the file overlaps the start of the next */
+export const XFADE_S = 4;
+/** the generated pad's loudness: half of the earlier 0.25 */
 export const MUSIC_VOLUME = 0.125;
 /** a stop (leaving the space) fades out over this long instead of cutting */
 export const FADE_OUT_S = 1.5;
@@ -37,7 +42,6 @@ const RELEASE_S = 6;
 const VOICE_GAIN = 0.07;
 
 class AmbientMusic {
-  private el: HTMLAudioElement | null = null;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private timer: number | null = null;
@@ -46,6 +50,18 @@ class AmbientMusic {
   private fadeTimer: number | null = null;
   private started = false;
   private muted = false;
+  private source: 'file' | 'synth' | null = null;
+  private loops = 0;
+  private gen = 0;
+
+  /** for tests / debugging: what is playing */
+  get state() {
+    return { started: this.started, source: this.source, loops: this.loops, ctx: this.ctx?.state ?? null, crossfadeS: XFADE_S };
+  }
+
+  private level() {
+    return this.muted ? 0 : this.source === 'file' ? FILE_VOLUME : MUSIC_VOLUME;
+  }
 
   /** Call from a user gesture. Safe to call more than once. */
   start(muted: boolean) {
@@ -60,31 +76,18 @@ class AmbientMusic {
     }
     if (this.started) return;
     this.started = true;
-    if (MUSIC_SRC) {
-      const el = new Audio(MUSIC_SRC);
-      el.loop = true;
-      el.volume = MUSIC_VOLUME;
-      el.muted = muted;
-      el.addEventListener('error', () => this.startSynth(), { once: true });
-      el.play().catch(() => this.startSynth());
-      this.el = el;
-    } else {
-      this.startSynth();
-    }
+    if (MUSIC_SRC) void this.startFile(MUSIC_SRC);
+    else this.startSynth();
   }
 
   setMuted(muted: boolean) {
     this.muted = muted;
-    if (this.el) {
-      this.el.muted = muted;
-      this.el.volume = MUSIC_VOLUME;
-    }
     if (this.ctx && this.master) {
       const now = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(now);
       this.master.gain.setValueAtTime(this.master.gain.value, now);
-      this.master.gain.setTargetAtTime(muted ? 0 : MUSIC_VOLUME, now, 0.4);
-      if (!muted && this.ctx.state === 'suspended') void this.ctx.resume();
+      this.master.gain.setTargetAtTime(this.level(), now, 0.4);
+      if (!muted && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     }
   }
 
@@ -92,20 +95,8 @@ class AmbientMusic {
   stop() {
     if (!this.started) return;
     this.started = false;
-    const el = this.el;
     const ctx = this.ctx;
     const master = this.master;
-    if (el) {
-      const from = el.volume;
-      const t0 = performance.now();
-      const step = () => {
-        if (this.el !== el || this.started) return;
-        const k = Math.min(1, (performance.now() - t0) / (FADE_OUT_S * 1000));
-        el.volume = from * (1 - k);
-        if (k < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }
     if (ctx && master) {
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
@@ -117,8 +108,9 @@ class AmbientMusic {
 
   private release() {
     this.fadeTimer = null;
-    this.el?.pause();
-    this.el = null;
+    this.gen++; // a file still loading must not start after this
+    this.source = null;
+    this.loops = 0;
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
     void this.ctx?.close();
@@ -126,24 +118,96 @@ class AmbientMusic {
     this.master = null;
   }
 
-  private startSynth() {
-    if (this.ctx) return;
-    this.el = null;
+  /** context + master gain, created inside the user gesture so the browser allows it */
+  private ensureCtx() {
+    if (this.ctx && this.master) return { ctx: this.ctx, master: this.master };
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx();
+    const master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(ctx.destination);
+    this.ctx = ctx;
+    this.master = master;
+    // blocked autoplay must never throw; a later unmute/start resumes it
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return { ctx, master };
+  }
+
+  private fadeIn() {
+    if (!this.ctx || !this.master) return;
+    this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 1.5);
+  }
+
+  /** decode the file once, then loop it with overlapping, crossfaded copies */
+  private async startFile(src: string) {
+    const gen = this.gen;
+    let ctx: AudioContext;
+    let master: GainNode;
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new Ctx();
-      const master = ctx.createGain();
-      master.gain.value = 0;
-      master.gain.setTargetAtTime(this.muted ? 0 : MUSIC_VOLUME, ctx.currentTime, 1.5);
+      ({ ctx, master } = this.ensureCtx());
+    } catch {
+      return; // no audio support — the experience works silently
+    }
+    let buf: AudioBuffer;
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.arrayBuffer();
+      buf = await ctx.decodeAudioData(data);
+      if (buf.duration < XFADE_S * 3) throw new Error('file too short to crossfade');
+    } catch {
+      if (gen === this.gen && this.started) this.startSynth();
+      return;
+    }
+    if (gen !== this.gen || this.ctx !== ctx) return; // stopped while loading
+    this.source = 'file';
+    this.fadeIn();
+    const period = buf.duration - XFADE_S;
+    const playCopy = (t0: number) => {
+      const node = ctx.createBufferSource();
+      node.buffer = buf;
+      const g = ctx.createGain();
+      // equal-power curves: the sum of the two overlapping copies stays level
+      const n = 64;
+      const up = new Float32Array(n);
+      const down = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = i / (n - 1);
+        up[i] = Math.sin((x * Math.PI) / 2);
+        down[i] = Math.cos((x * Math.PI) / 2);
+      }
+      if (this.loops === 0) g.gain.setValueAtTime(1, t0);
+      else g.gain.setValueCurveAtTime(up, t0, XFADE_S);
+      g.gain.setValueCurveAtTime(down, t0 + period, XFADE_S);
+      node.connect(g).connect(master);
+      node.start(t0);
+      node.stop(t0 + buf.duration + 0.05);
+      this.loops++;
+    };
+    this.nextAt = ctx.currentTime + 0.05;
+    const tick = () => {
+      while (this.nextAt < ctx.currentTime + XFADE_S + 2) {
+        playCopy(this.nextAt);
+        this.nextAt += period;
+      }
+    };
+    tick();
+    this.timer = window.setInterval(tick, 1000);
+  }
+
+  private startSynth() {
+    if (this.source === 'synth') return;
+    try {
+      const { ctx, master } = this.ensureCtx();
+      this.source = 'synth';
+      this.fadeIn();
       // warm: only the low, round part of the sound
       const lowpass = ctx.createBiquadFilter();
       lowpass.type = 'lowpass';
       lowpass.frequency.value = 650;
       lowpass.Q.value = 0.5;
       lowpass.connect(master);
-      master.connect(ctx.destination);
-      this.ctx = ctx;
-      this.master = master;
 
       const playChord = (t0: number) => {
         const chord = CHORDS[this.chord++ % CHORDS.length]!;
@@ -182,3 +246,5 @@ class AmbientMusic {
 }
 
 export const music = new AmbientMusic();
+// read-only handle so a browser test can see what is playing
+if (typeof window !== 'undefined') (window as unknown as { __music?: AmbientMusic }).__music = music;
