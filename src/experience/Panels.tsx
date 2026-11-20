@@ -9,6 +9,7 @@ import { currentQuestion, resumeTarget } from '../flow/store';
 import { formatNumber } from '../i18n/format';
 import { returnFromEdit, startEdit } from './editSession';
 import { flowStore, openProject, startAnotherProject, useFlow } from './flow';
+import { earlyContactStore, useEarlyContact } from '../lead/earlyContact';
 import { projectsStore, useProjects, isEmpty, type Project } from './projects';
 import { useUi } from './uiStore';
 
@@ -113,6 +114,33 @@ export function EditAnswersButton() {
     <button type="button" data-testid="edit-answers" onClick={() => useUi.getState().set({ summaryOpen: true })} className={`lq ${btn} fixed top-16 z-10 ltr:left-4 rtl:right-4`}>
       <span aria-hidden="true">✎</span> {t('summary.open')}
     </button>
+  );
+}
+
+/**
+ * Optional «name and phone» box before the estimate. Never required, never validated: empty is fine,
+ * and whatever is typed is only stored (session) and offered again in the request form.
+ */
+export function EarlyContactBox() {
+  const { t } = useTranslation();
+  const stage = useFlow((s) => s.stage);
+  const zoom = useUi((s) => s.zoom);
+  const formOpen = useUi((s) => s.formOpen);
+  const saved = useEarlyContact();
+  if ((stage !== 'brief' && stage !== 'estimate') || zoom || formOpen) return null;
+  return (
+    <details data-testid="early-contact" className="lq fixed top-28 z-10 w-[min(15rem,70vw)] rounded-2xl px-3 py-2 text-sm ltr:left-4 rtl:right-4">
+      <summary className="min-h-8 cursor-pointer select-none">{t('experience.early.title')}</summary>
+      <p className="mt-1 text-xs text-[var(--sp-ink-soft)]">{t('experience.early.hint')}</p>
+      <label className="mt-2 block text-xs" htmlFor="early-name">
+        {t('experience.early.name')}
+      </label>
+      <input id="early-name" autoComplete="name" className="lq-field" value={saved?.name ?? ''} onChange={(e) => earlyContactStore.set({ ...saved, name: e.target.value })} />
+      <label className="mt-2 block text-xs" htmlFor="early-phone">
+        {t('experience.early.phone')}
+      </label>
+      <input id="early-phone" inputMode="tel" autoComplete="tel" dir="ltr" className="lq-field rtl:text-right" value={saved?.phone ?? ''} onChange={(e) => earlyContactStore.set({ ...saved, phone: e.target.value })} />
+    </details>
   );
 }
 

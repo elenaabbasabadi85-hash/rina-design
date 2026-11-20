@@ -7,9 +7,11 @@ import { totalRange } from '../estimate/format';
 import { formatNumber } from '../i18n/format';
 import { EmailPreview } from '../email/EmailPreview';
 import { buildManagerEmail, type ManagerEmail } from '../email/managerEmail';
+import { earlyContactStore } from '../lead/earlyContact';
 import { leadStore } from '../lead/leadStore';
-import { faDigits, insightText } from '../lead/leadSummary';
-import { validateLead, type Lead, type LeadField } from '../lead/validate';
+import { faDigits, insightText, summarizeLead } from '../lead/leadSummary';
+import { buildNotifyText, notifyOffice } from '../lead/notifyOffice';
+import { normalizeMobile, validateLead, type Lead, type LeadField } from '../lead/validate';
 import { parseLocalizedNumber } from '../lib/digits';
 import { SECTION_STOP, STOPS } from '../scene/atrium/stops';
 import { useBrief } from '../scene/stations/BriefStation';
@@ -19,7 +21,7 @@ import { music } from './audio';
 import { MascotGuide } from './MascotGuide';
 import { flowStore, snapshotOf, startAnotherProject, useFlow } from './flow';
 import { questionStopOf, useTargetStop } from './atrium';
-import { AnswersDialog, EditAnswersButton, Notice, ProjectsButton, ProjectsDialog, ProjectView, QuestionNav } from './Panels';
+import { AnswersDialog, EarlyContactBox, EditAnswersButton, Notice, ProjectsButton, ProjectsDialog, ProjectView, QuestionNav } from './Panels';
 import { projectsStore } from './projects';
 import { openQuestion } from './stageCards';
 import { StageFolder, useFolder } from './StageFolder';
@@ -43,6 +45,7 @@ export function Overlays({ onExit }: { onExit: () => void }) {
       {ROOM === 'atrium' && <StageFolder />}
       <QuestionNav />
       <EditAnswersButton />
+      <EarlyContactBox />
       <InputBar />
       <InsightChips />
       <ZoomControls />
@@ -469,7 +472,10 @@ function FormDialog() {
   useEffect(() => {
     if (!open || flowStore.getState().stage === 'done') return;
     const c = projectsStore.get().contact;
-    setF((prev) => (c ? { ...prev, ...c, notes: '', consent: false } : { ...prev, notes: '', consent: false }));
+    const early = earlyContactStore.get();
+    // the optional early box only fills what is still empty (the phone only if it is a usable mobile)
+    const fromEarly = { name: early?.name ?? '', mobile: early?.phone && normalizeMobile(early.phone) ? early.phone : '' };
+    setF((prev) => (c ? { ...prev, ...c, notes: '', consent: false } : { ...prev, ...fromEarly, notes: '', consent: false }));
     setErrors({});
   }, [open]);
   const [errors, setErrors] = useState<Partial<Record<LeadField, true>>>({});
@@ -503,6 +509,7 @@ function FormDialog() {
       const saved = await leadStore.save({
         lang,
         contact: r.lead,
+        early: earlyContactStore.get(),
         answers: flow.answers,
         tier: est?.tier ?? flow.tier,
         estimate: est?.result ?? null,
@@ -510,6 +517,12 @@ function FormDialog() {
       });
       // the manager always reads Persian
       setSent({ email: buildManagerEmail(saved.lead, i18n.getFixedT('fa')), persisted: saved.persisted });
+      // silent, in the background, once per visit; a failure changes nothing for the client
+      try {
+        void notifyOffice(buildNotifyText(summarizeLead(saved.lead, i18n.getFixedT('fa')), saved.lead.id));
+      } catch {
+        /* never blocks the request */
+      }
       setPreview(true);
       setSentTo({ name: r.lead.name, mobile: r.lead.mobile, bestTime: r.lead.bestTime, code: saved.lead.id.slice(0, 8) });
       projectsStore.setContact({ name: r.lead.name, mobile: r.lead.mobile, email: r.lead.email ?? '', bestTime: r.lead.bestTime });

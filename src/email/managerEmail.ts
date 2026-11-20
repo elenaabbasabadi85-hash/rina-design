@@ -58,6 +58,8 @@ export function buildManagerEmail(lead: StoredLead, t: Translate): ManagerEmail 
     c.email ? row(s('email.fields.email'), `<a href="mailto:${escapeHtml(c.email)}" style="color:${INK};direction:ltr;unicode-bidi:embed">${escapeHtml(c.email)}</a>`) : '',
     row(s('experience.form.bestTime'), escapeHtml(c.bestTime)),
     c.notes ? row(s('email.fields.notes'), escapeHtml(c.notes).replace(/\n/g, '<br>')) : '',
+    c.early?.name ? row(s('email.fields.earlyName'), escapeHtml(c.early.name)) : '',
+    c.early?.phoneFa ? row(s('email.fields.earlyPhone'), `<span style="direction:ltr;unicode-bidi:embed">${escapeHtml(c.early.phoneFa)}</span>`) : '',
   ].join('');
   const callButton = `<a href="tel:${phone}" style="display:inline-block;margin-top:12px;background:${ACCENT};color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:10px 22px;border-radius:22px">${escapeHtml(s('email.call'))}</a>`;
 

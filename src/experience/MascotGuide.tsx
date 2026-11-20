@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { currentQuestion } from '../flow/store';
 import { useFlow } from './flow';
@@ -28,19 +28,25 @@ export function MascotView({ step, initialOpen = true }: { step: MascotStep; ini
   const { t } = useTranslation();
   const [open, setOpen] = useState(initialOpen);
   const pose = MASCOT_POSE[step];
+  const figure = useRef<HTMLButtonElement>(null);
+  useDepthTilt(figure);
   const line = t(`experience.mascot.${step}`);
   return (
     <aside className="mascot" aria-label={t('experience.mascot.name')}>
       <button
         type="button"
+        ref={figure}
         className="mascot-figure"
         aria-label={open ? t('experience.mascot.name') : t('experience.mascot.show')}
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        {MASCOT_POSES.map((p) => (
-          <MascotImage key={p} pose={p} active={p === pose} alt={t(`experience.mascot.alt.${p}`)} />
-        ))}
+        {/* inner wrapper: the slow breathing moves this, the pointer tilt moves the button */}
+        <span className="mascot-body">
+          {MASCOT_POSES.map((p) => (
+            <MascotImage key={p} pose={p} active={p === pose} alt={t(`experience.mascot.alt.${p}`)} />
+          ))}
+        </span>
       </button>
       {/* the sentence is always read out politely; when closed it is only for screen readers */}
       <div role="status" aria-live="polite" aria-atomic="true">
@@ -70,4 +76,38 @@ function MascotImage({ pose, active, alt }: { pose: MascotPose; active: boolean;
       className={`mascot-img ${active ? 'is-active' : ''}`}
     />
   );
+}
+
+/**
+ * A very small tilt/shift that follows the mouse, for a feeling of depth. Desktop with a real mouse
+ * only (off on touch screens and with reduced motion); at most one style write per animation frame,
+ * nothing runs while the tab is hidden; the CSS transition smooths it. transform only, no layout.
+ */
+function useDepthTilt(ref: React.RefObject<HTMLElement>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === 'undefined' || !window.matchMedia) return;
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!fine.matches || calm.matches) return;
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    const apply = () => {
+      frame = 0;
+      el.style.setProperty('--tilt-x', x.toFixed(3));
+      el.style.setProperty('--tilt-y', y.toFixed(3));
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || document.hidden) return;
+      x = (e.clientX / window.innerWidth) * 2 - 1;
+      y = (e.clientY / window.innerHeight) * 2 - 1;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [ref]);
 }

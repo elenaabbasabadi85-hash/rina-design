@@ -915,6 +915,12 @@
         "happy": "The assistant cheers with both hands up",
         "bye": "The assistant gives a thumbs up and a wink"
       }
+    },
+    "early": {
+      "title": "Name and phone (optional)",
+      "hint": "Leave them here if you like — it is not required, you can skip it.",
+      "name": "Name",
+      "phone": "Phone"
     }
   },
   "email": {
@@ -948,7 +954,9 @@
       "tier": "Quality level",
       "quantity": "Quantity",
       "zone": "Zone factor",
-      "time": "Approx. time"
+      "time": "Approx. time",
+      "earlyName": "Name (optional box)",
+      "earlyPhone": "Phone (optional box)"
     },
     "preview": {
       "title": "Manager email preview",
