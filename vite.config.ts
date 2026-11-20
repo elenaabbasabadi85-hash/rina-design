@@ -7,7 +7,7 @@ import analyzeText from './api/analyze-text';
 
 /**
  * `npm run dev` and `npm run preview` have no Vercel functions, so this serves
- * POST /api/analyze-text with the very same handler. Without ANTHROPIC_API_KEY in the local
+ * POST /api/analyze-text with the very same handler. Without OPENROUTER_API_KEY in the local
  * environment it answers { ok: false, reason: 'not_configured' } — exactly like Vercel without the key.
  */
 function localApi(): Plugin {

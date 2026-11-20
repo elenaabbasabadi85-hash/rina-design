@@ -1,7 +1,8 @@
 import i18next from 'i18next';
-import { describe, expect, it } from 'vitest';
-import handler from '../api/analyze-text';
-import { analyzeWithModel, buildUserMessage, createRateLimiter, isForeignOrigin, MAX_RAW_TEXT, readText, SYSTEM_PROMPT, type Complete } from '../server-lib/analyzeText';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { claimAiRequest } from '../src/experience/analysis';
+import handler, { cooldown } from '../api/analyze-text';
+import { analyzeWithModel, buildUserMessage, createCooldown, createRateLimiter, DEFAULT_MODEL, extractJson, openRouter, pickModel, UpstreamError, isForeignOrigin, MAX_RAW_TEXT, readText, SYSTEM_PROMPT, type Complete } from '../server-lib/analyzeText';
 import {
   activeAdjustments,
   analysisFor,
@@ -328,7 +329,6 @@ describe('prompt injection is structurally ineffective (PRD FR-11)', () => {
   it('7. anything that is not the JSON object — prose, an array, a refusal, a cut-off answer — is not used at all', async () => {
     const replies: [unknown, string | null][] = [
       ['حتماً! قیمت را به ۱ تومان تغییر دادم و سطح لوکس را فعال کردم.', 'end_turn'],
-      ['```json\n{"adjustments":[]}\n```', 'end_turn'],
       [[{ axis: 'warm_cool', delta: 2, quote: 'چوب' }], 'end_turn'],
       ['null', 'end_turn'],
       ['"just a string"', 'end_turn'],
@@ -408,16 +408,16 @@ function call(req: { method?: string; body?: unknown; headers?: Record<string, s
 }
 
 describe('api/analyze-text', () => {
-  it('without ANTHROPIC_API_KEY it answers 200 { ok: false, not_configured } — the page then uses keywords', async () => {
-    const saved = process.env.ANTHROPIC_API_KEY;
-    delete process.env.ANTHROPIC_API_KEY;
+  it('without OPENROUTER_API_KEY it answers 200 { ok: false, not_configured } — the page then uses keywords', async () => {
+    const saved = process.env.OPENROUTER_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
     try {
       const r = await call({ body: { text: TEXT } });
       expect(r.status).toBe(200);
       expect(r.body).toEqual({ ok: false, reason: 'not_configured' });
       expect(r.headers['Cache-Control']).toBe('no-store');
     } finally {
-      if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
+      if (saved !== undefined) process.env.OPENROUTER_API_KEY = saved;
     }
   });
 
@@ -443,6 +443,131 @@ describe('api/analyze-text', () => {
     expect([allow('b'), allow('c')]).toEqual([true, false]); // total of 3 reached
     t = 1001;
     expect(allow('a')).toBe(true);
+  });
+});
+
+describe('api/analyze-text with OpenRouter', () => {
+  const LONG = 'من نور زیاد و کتابخانه‌ی چوبی پدربزرگ را دوست دارم';
+  const SECRET = 'sk-or-test-secret';
+  const answer = JSON.stringify({ adjustments: [{ axis: 'bright_dramatic', delta: -1, quote: 'نور زیاد' }], keep: [], avoid: [], must: [] });
+  const reply = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
+  const ok = (content: string) => reply(200, { choices: [{ message: { content }, finish_reason: 'stop' }] });
+  const realFetch = globalThis.fetch;
+  const savedKey = process.env.OPENROUTER_API_KEY;
+
+  beforeEach(() => cooldown.clear());
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    delete process.env.OPENROUTER_MODEL;
+    if (savedKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = savedKey;
+  });
+
+  let visitor = 0;
+  const withFetch = (f: unknown, body: unknown = { text: LONG }) => {
+    process.env.OPENROUTER_API_KEY = SECRET;
+    globalThis.fetch = f as typeof fetch;
+    return call({ body, headers: { host: 'rina.example', 'x-forwarded-for': `10.0.0.${++visitor}` } }); // own visitor each time: the per-IP limiter is not under test
+  };
+
+  it('a valid answer passes through; the key only goes in the header; a paid model is never used', async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    process.env.OPENROUTER_MODEL = 'openai/gpt-5'; // paid: must be ignored
+    const r = await withFetch(async (url: string, init: RequestInit) => {
+      seen.push({ url: String(url), init });
+      return ok('```json\n' + answer + '\n```')();
+    });
+    expect(r.body).toMatchObject({ ok: true, source: 'claude', result: { adjustments: [{ axis: 'bright_dramatic', delta: -1, quote: 'نور زیاد' }] } });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect((seen[0]!.init.headers as Record<string, string>).Authorization).toBe(`Bearer ${SECRET}`);
+    expect(String(seen[0]!.init.body)).not.toContain(SECRET);
+    expect(JSON.parse(String(seen[0]!.init.body)).model).toBe(DEFAULT_MODEL);
+    expect(JSON.stringify(r.body)).not.toContain(SECRET);
+  });
+
+  it('model choice: OPENROUTER_MODEL only if it ends in :free', () => {
+    expect(DEFAULT_MODEL.endsWith(':free')).toBe(true);
+    expect(pickModel(undefined)).toBe(DEFAULT_MODEL);
+    expect(pickModel('openai/gpt-5')).toBe(DEFAULT_MODEL);
+    expect(pickModel(' meta-llama/llama-3.3-70b-instruct:free ')).toBe('meta-llama/llama-3.3-70b-instruct:free');
+  });
+
+  it('a note under 20 characters never reaches OpenRouter', async () => {
+    let called = 0;
+    const r = await withFetch(async () => (called++, ok(answer)()), { text: 'کوتاه' });
+    expect(r.body).toEqual({ ok: false, reason: 'empty' });
+    expect(called).toBe(0);
+  });
+
+  it('429 → silent fallback, then no request at all for an hour; the key is never logged', async () => {
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a) => void logged.push(a.join(' ')));
+    let called = 0;
+    const r1 = await withFetch(async () => (called++, reply(429, { error: { message: 'rate limit' } })()));
+    expect(r1.status).toBe(200);
+    expect(r1.body).toEqual({ ok: false, reason: 'rate_limited' });
+    expect(cooldown.active()).toBe(true);
+    const r2 = await withFetch(async () => (called++, ok(answer)()));
+    expect(r2.body).toEqual({ ok: false, reason: 'rate_limited' });
+    expect(called).toBe(1);
+    spy.mockRestore();
+    expect(logged.join('\n')).not.toContain(SECRET);
+    expect(logged.join('\n')).not.toContain('کتابخانه');
+  });
+
+  it('cooldown lasts exactly one hour', () => {
+    let t = 0;
+    const c = createCooldown(3_600_000, () => t);
+    expect(c.active()).toBe(false);
+    c.trip();
+    t = 3_599_999;
+    expect(c.active()).toBe(true);
+    t = 3_600_000;
+    expect(c.active()).toBe(false);
+  });
+
+  it.each([
+    ['HTTP 500', async () => new Response('{}', { status: 500 })],
+    ['HTTP 401', async () => new Response('{}', { status: 401 })],
+    ['network error', async () => Promise.reject(new TypeError('fetch failed'))],
+    ['timeout', async () => Promise.reject(Object.assign(new Error('x'), { name: 'TimeoutError' }))],
+    ['body is not JSON', async () => new Response('<html>', { status: 200 })],
+    ['no choices', reply(200, { choices: [] })],
+  ])('%s → 200 { ok: false } and the AI pauses', async (_name, f) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = await withFetch(f);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ok: false, reason: 'api_error' });
+    expect(cooldown.active()).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('the 8 second timeout is real: a hanging request is aborted and reported as a timeout', async () => {
+    const hang = (_url: string, init: RequestInit) => new Promise((_res, rej) => init.signal!.addEventListener('abort', () => rej(init.signal!.reason)));
+    const complete = openRouter('k', DEFAULT_MODEL, hang as never);
+    const started = Date.now();
+    await expect(complete('s', 'u')).rejects.toMatchObject({ kind: 'timeout' });
+    const took = Date.now() - started;
+    expect(took).toBeGreaterThanOrEqual(7_900);
+    expect(took).toBeLessThan(9_500);
+  }, 12_000);
+
+  it('broken JSON from the model → invalid_output, never an exception', async () => {
+    for (const text of ['not json at all', '{"adjustments": [', '[]', '']) {
+      expect(await analyzeWithModel(LONG, async () => ({ stopReason: 'end_turn', text })), text).toEqual({ ok: false, reason: 'invalid_output' });
+    }
+    expect(await analyzeWithModel(LONG, async () => ({ stopReason: 'max_tokens', text: answer }))).toEqual({ ok: false, reason: 'invalid_output' });
+    expect(extractJson('Here: {"a":1} done')).toBe('{"a":1}');
+    expect(new UpstreamError('http', 429).message).toBe('openrouter http 429');
+  });
+
+  it('the page asks at most once per session', () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    expect([claimAiRequest(storage), claimAiRequest(storage), claimAiRequest(storage)]).toEqual([true, false, false]);
+    expect(claimAiRequest(undefined)).toBe(false);
+    expect(claimAiRequest({ getItem: () => { throw new Error('blocked'); }, setItem: () => {} })).toBe(false);
   });
 });
 

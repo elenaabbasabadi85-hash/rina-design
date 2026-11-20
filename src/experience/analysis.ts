@@ -7,16 +7,38 @@ import { flowStore } from './flow';
 /**
  * Runs the free-text analysis once the client has left question D2 (RINA-PLAN-v3 phase 4).
  *
- * MAIN PATH (Elena's decision, no ANTHROPIC_API_KEY): the keyword analysis in the browser —
- * instant, no network request, same chips. The Claude route (`api/analyze-text`) is kept but only
- * asked when the site is built with VITE_ANALYZE_API=1; even then anything short of a valid Claude
- * answer falls back to the keywords silently.
+ * The keyword analysis in the browser is always the base: instant, no network, same chips. On top of
+ * it the page asks api/analyze-text (OpenRouter free model) — at most ONCE per browser session and only
+ * for a note of 20+ characters, because the free models allow ~50 requests a day. Anything short of a
+ * valid answer (no key, 429, timeout, bad JSON) falls back to the keywords silently. Build with
+ * VITE_ANALYZE_API=0 to switch the AI route off entirely.
  */
 
 export const ANALYZE_URL = '/api/analyze-text';
-/** Ask api/analyze-text at all? Off unless the build sets VITE_ANALYZE_API=1. */
-export const USE_ANALYZE_API = import.meta.env.VITE_ANALYZE_API === '1';
-const TIMEOUT_MS = 15_000;
+/** Ask api/analyze-text at all? On, unless the build sets VITE_ANALYZE_API=0 (and never under tests). */
+export const USE_ANALYZE_API = import.meta.env.VITE_ANALYZE_API !== '0' && import.meta.env.MODE !== 'test';
+/** Shortest note worth one of the few free AI requests */
+export const MIN_AI_CHARS = 20;
+const TIMEOUT_MS = 10_000;
+const ASKED_KEY = 'rina.ai.asked';
+
+/** One AI request per browser session: the flag is set before asking, so a failure is not retried either. */
+export function claimAiRequest(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = safeSession()): boolean {
+  try {
+    if (!storage || storage.getItem(ASKED_KEY)) return false;
+    storage.setItem(ASKED_KEY, String(Date.now()));
+    return true;
+  } catch {
+    return false; // storage blocked: do not risk asking on every change
+  }
+}
+function safeSession(): Storage | undefined {
+  try {
+    return globalThis.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
 
 /** True while a Claude analysis is on its way (the brief shows "reading your note…"); never with keywords only */
 export const useAnalysisStatus = create<{ pending: boolean }>(() => ({ pending: false }));
@@ -79,7 +101,7 @@ function sync(s: FlowState): void {
   if (text !== failed) failed = '';
   if (!text || text === running || text === failed || analysisOf(s)) return;
 
-  if (!USE_ANALYZE_API) {
+  if (!USE_ANALYZE_API || Array.from(text).length < MIN_AI_CHARS || !claimAiRequest()) {
     running = text; // setAnalysis re-enters sync through the subscription
     store(text, analyzeLocally(text));
     running = '';
