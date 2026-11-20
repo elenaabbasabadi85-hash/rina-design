@@ -47,7 +47,7 @@ export function buildUserMessage(text: string): string {
   return JSON.stringify({ client_text: text });
 }
 
-/** What the SDK call boils down to (see api/analyze-text.ts) */
+/** What the model call boils down to (see api/analyze-text.ts). stopReason 'end_turn' = finished normally. */
 export interface ModelReply {
   stopReason: string | null;
   /** Concatenated text blocks */
@@ -67,13 +67,88 @@ export async function analyzeWithModel(input: unknown, complete: Complete): Prom
   if (reply.stopReason !== 'end_turn') return { ok: false, reason: 'invalid_output' }; // e.g. max_tokens: truncated JSON
   let parsed: unknown;
   try {
-    parsed = JSON.parse(reply.text);
+    parsed = JSON.parse(extractJson(reply.text));
   } catch {
     return { ok: false, reason: 'invalid_output' };
   }
   const { result, valid, dropped } = validateAnalysis(parsed, text);
   if (!valid) return { ok: false, reason: 'invalid_output' };
   return { ok: true, source: 'claude', result, dropped };
+}
+
+/** Free models sometimes wrap the JSON in a ```json fence or a sentence; take the outermost {...}. */
+export function extractJson(raw: string): string {
+  if (raw.trimStart().startsWith('[')) return raw; // an array is not the object we asked for
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  return start >= 0 && end > start ? raw.slice(start, end + 1) : raw;
+}
+
+// ------------------------------------------------------------------ OpenRouter
+
+export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+/** A free model that reads Persian well. Only ids ending in ":free" are ever used. */
+export const DEFAULT_MODEL = 'google/gemma-3-27b-it:free';
+export const TIMEOUT_MS = 8_000;
+export const COOLDOWN_MS = 60 * 60_000;
+/** The note must be at least this long to be worth one of the ~50 free requests a day */
+export const MIN_TEXT = 20;
+
+/** OPENROUTER_MODEL if it is a free model, otherwise the default — a paid model can never be selected. */
+export function pickModel(env: string | undefined): string {
+  const m = env?.trim();
+  return m && m.endsWith(':free') ? m : DEFAULT_MODEL;
+}
+
+/** Thrown for any OpenRouter failure; carries a status only, never text or key. */
+export class UpstreamError extends Error {
+  constructor(readonly kind: 'http' | 'timeout' | 'network' | 'shape', readonly status?: number) {
+    super(`openrouter ${kind}${status ? ` ${status}` : ''}`);
+  }
+}
+
+/** Complete via OpenRouter's OpenAI-compatible endpoint. The key is only ever put in the Authorization header. */
+export function openRouter(apiKey: string, model: string, fetcher: typeof fetch = fetch): Complete {
+  return async (system, user) => {
+    let res: Response;
+    try {
+      res = await fetcher(OPENROUTER_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          max_tokens: 700,
+          temperature: 0,
+          // some free models reject a system role: send everything as one user message
+          messages: [{ role: 'user', content: `${system}
+
+Reply with the JSON object only, no other text.
+
+${user}` }],
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new UpstreamError(error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError') ? 'timeout' : 'network');
+    }
+    if (!res.ok) throw new UpstreamError('http', res.status);
+    let body: { choices?: { message?: { content?: unknown }; finish_reason?: unknown }[] };
+    try {
+      body = (await res.json()) as typeof body;
+    } catch {
+      throw new UpstreamError('shape');
+    }
+    const choice = body?.choices?.[0];
+    const content = choice?.message?.content;
+    if (typeof content !== 'string') throw new UpstreamError('shape');
+    return { stopReason: choice?.finish_reason === 'length' ? 'max_tokens' : 'end_turn', text: content };
+  };
+}
+
+/** After a failure nothing is sent to OpenRouter for an hour (it would only burn the free daily quota). */
+export function createCooldown(ms = COOLDOWN_MS, now: () => number = Date.now) {
+  let until = 0;
+  return { active: () => now() < until, trip: () => void (until = now() + ms), clear: () => void (until = 0) };
 }
 
 // ------------------------------------------------------------------ request guards
