@@ -96,7 +96,8 @@ uniform float uRot;
 varying vec2 vUv;
 varying vec3 vWorld;
 void main() {
-  vec4 ui = texture2D(map, vUv);
+  // a slight negative mip bias keeps small text crisp when the panel is seen smaller than its texture
+  vec4 ui = texture2D(map, vUv, -0.5);
   float frost = uFrost * smoothstep(0.34, 0.56, ui.a);
   vec3 rgb = ui.rgb;
   float alpha = ui.a;

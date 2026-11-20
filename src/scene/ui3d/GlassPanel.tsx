@@ -7,8 +7,21 @@ import { glass, type G } from './canvas2d';
 import { frostFragmentShader, frostUniforms, frostVertexShader } from './frost';
 import { placement, type Placement } from './place';
 
-/** Texture pixels per metre. 260 keeps a 3 m panel under 800 px wide (fine for HD 620). */
+/** Texture pixels per metre (logical: what the draw code works in). 260 keeps a 3 m panel at 780 px. */
 export const PX_PER_M = 260;
+
+/** Longest side of any panel texture, after the pixel-ratio boost */
+export const MAX_TEXTURE_SIDE = 2048;
+
+/**
+ * Feedback 1 (Azar 1405): text and buttons looked soft on sharp screens. The canvas behind each panel
+ * is now drawn at the screen's pixel ratio — capped at 2× (so a weak laptop is not slowed down) and at
+ * MAX_TEXTURE_SIDE — while the draw code keeps working in the same logical pixels as before.
+ */
+export function textureScale(logicalW: number, logicalH: number, dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1): number {
+  const want = Math.min(2, Math.max(1, dpr));
+  return Math.max(1, Math.min(want, MAX_TEXTURE_SIDE / Math.max(logicalW, logicalH, 1)));
+}
 
 export interface Region {
   id: string;
@@ -84,15 +97,19 @@ export function GlassPanel({
   // hidden atrium stations stay mounted (no texture rebuild on arrival) but must not catch clicks
   const active = useContext(StationActive);
 
-  const { canvas, ctx, texture } = useMemo(() => {
+  const { canvas, ctx, texture, W, H, scale } = useMemo(() => {
+    // logical size (draw code, click regions) and the sharper backing store behind it
+    const W = Math.round(w * pxPerM);
+    const H = Math.round(h * pxPerM);
+    const scale = textureScale(W, H);
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(w * pxPerM);
-    canvas.height = Math.round(h * pxPerM);
+    canvas.width = Math.round(W * scale);
+    canvas.height = Math.round(H * scale);
     const ctx = canvas.getContext('2d')!;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    return { canvas, ctx, texture };
+    texture.anisotropy = 8; // three clamps this to what the GPU supports
+    return { canvas, ctx, texture, W, H, scale };
   }, [w, h, pxPerM]);
 
   useEffect(() => () => texture.dispose(), [texture]);
@@ -113,15 +130,14 @@ export function GlassPanel({
   useEffect(() => () => material.dispose(), [material]);
 
   useLayoutEffect(() => {
-    const W = canvas.width;
-    const H = canvas.height;
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     const s: PaintState = { hot: hot && !!onClick, sel: selected, hotRegion };
     if (bare) ctx.clearRect(0, 0, W, H);
     else glass(ctx, W, H, s.hot, selected);
     draw(ctx, W, H, s);
     texture.needsUpdate = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canvas, ctx, texture, hot, hotRegion, selected, bare, fontsReady, lang, ...deps]);
+  }, [canvas, ctx, texture, W, H, scale, hot, hotRegion, selected, bare, fontsReady, lang, ...deps]);
 
   const base = useMemo(
     () => (pose ? { position: pose.position.clone(), quaternion: pose.quaternion.clone() } : placement(at!)),
@@ -142,8 +158,8 @@ export function GlassPanel({
 
   const regionAt = (e: ThreeEvent<PointerEvent | MouseEvent>): Region | undefined => {
     if (!regions || !e.uv) return undefined;
-    const x = e.uv.x * canvas.width;
-    const y = (1 - e.uv.y) * canvas.height;
+    const x = e.uv.x * W;
+    const y = (1 - e.uv.y) * H;
     return regions.find((r) => r.enabled !== false && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
   };
 

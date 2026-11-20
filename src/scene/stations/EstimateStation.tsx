@@ -116,7 +116,7 @@ export function EstimateStation() {
             at={{ angle: A, radius: R - 0.02, y: 0.52, offset }}
             deps={[label, tier === tr]}
             onClick={() => flowStore.getState().setTier(tr)}
-            draw={(g, W, H, s) => pill(g, label, W / 2, H / 2, W * 0.86, tier === tr, s.hot ? 66 : 60, 28)}
+            draw={(g, W, H, s) => pill(g, label, W / 2, H / 2, W * 0.8, tier === tr, s.hot ? 64 : 60, 28, tier === tr)}
           />
         );
       })}
